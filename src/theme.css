@@ -184,6 +184,39 @@ a:hover { color: var(--stamp-red); }
 }
 .mark-misprint { color: var(--misprint-ink); border-color: var(--misprint-ink); }
 
+/* Toast: a rubber stamp that thumps down near the bottom of the screen */
+.toast-anchor {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: 90vw;
+  pointer-events: none;
+}
+.toast {
+  display: inline-block;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--stamp-red);
+  background: var(--panel);
+  border: 3px solid var(--stamp-red);
+  border-radius: 14px;
+  padding: 6px 16px 2px;
+  box-shadow: var(--shadow-soft);
+  transform: rotate(-3deg);
+  animation: stamp-down 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes stamp-down {
+  from { opacity: 0; transform: rotate(-3deg) scale(1.6); }
+  to { opacity: 1; transform: rotate(-3deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
+
 /* Text fields stay 16px+ on touch screens so iPhone Safari doesn't zoom on focus. */
 input {
   background: var(--panel);
