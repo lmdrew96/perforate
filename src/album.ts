@@ -1,5 +1,6 @@
 // The player's album: packs on hand, stamps owned, and a pack being opened.
-// For now every player is a guest, so the album lives in this browser's localStorage.
+// For now every player is a guest: the album lives in this browser's localStorage, and the
+// very first visit (nothing saved here yet) starts with one free pack. Guests draw on the device.
 import { useSyncExternalStore } from 'react';
 import { drawPack, parseStampKey, stampKey, type StampRef } from '../shared/draw';
 
@@ -11,6 +12,8 @@ export interface Album {
 
 const KEY = 'perforate:guest-album';
 const EMPTY: Album = { packs: 0, owned: {}, opening: null };
+// A first visit (no album saved in this browser yet) starts with one free pack.
+const FIRST_VISIT: Album = { packs: 1, owned: {}, opening: null };
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
@@ -18,7 +21,7 @@ const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isI
 const read = (): Album => {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return EMPTY;
+    if (!raw) return FIRST_VISIT;
     const v = JSON.parse(raw) as Partial<Album>;
     const owned: Record<string, number> = {};
     for (const [k, n] of Object.entries(v.owned ?? {})) if (parseStampKey(k) && isCount(n) && n > 0) owned[k] = n;
@@ -34,16 +37,26 @@ const read = (): Album => {
   }
 };
 
+const write = (a: Album): void => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(a));
+  } catch (err) {
+    console.error('Could not save the guest album', err);
+  }
+};
+
 let album: Album = read();
+// Saving right away marks the free pack as given, so later visits don't get another.
+try {
+  if (!localStorage.getItem(KEY)) write(album);
+} catch (err) {
+  console.error('This browser blocks storage; the guest album will not be kept', err);
+}
 const listeners = new Set<() => void>();
 
 const save = (next: Album): void => {
   album = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(album));
-  } catch (err) {
-    console.error('Could not save the guest album', err);
-  }
+  write(album);
   listeners.forEach((l) => l());
 };
 
