@@ -85,8 +85,8 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
     return json({ error: album.opening ? 'Finish the pack you’re holding first.' : 'No packs on hand.' }, 409);
   }
   if (path === '/api/packs/file' && method === 'POST') {
-    await filePack(env.DB, player.id);
-    return signedIn(req, env, player);
+    const bonuses = await filePack(env.DB, player.id);
+    return json({ player: { username: player.username }, album: await readAlbum(env.DB, player.id), bonuses });
   }
 
   if (path === '/api/trade' && method === 'POST') {

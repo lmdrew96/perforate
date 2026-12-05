@@ -6,6 +6,7 @@ export interface Album {
   packs: number;
   owned: Record<string, number>;     // stampKey -> how many
   opening: StampRef[] | null;        // drawn but not yet filed
+  claimed: string[];                 // recipe ids whose series bonus has been paid
 }
 
 export const USERNAME_MIN = 3;

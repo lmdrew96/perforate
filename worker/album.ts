@@ -1,7 +1,7 @@
 // A signed-in player's album in D1: packs on hand, owned stamps, and the pack being opened.
 // Each change is one guarded statement or one batch (a transaction), so double clicks
 // and two open tabs can't spend a pack twice or file it twice.
-import { drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
+import { completedSeries, drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
 import { dealRound, gradeRound, isSortRound, WIN_SCORE, type SortRound } from '../shared/sort';
 
@@ -17,9 +17,10 @@ const parseOpening = (raw: string | null): StampRef[] | null => {
 };
 
 export const readAlbum = async (db: D1Database, playerId: string): Promise<Album> => {
-  const [player, stamps] = await db.batch([
+  const [player, stamps, bonuses] = await db.batch([
     db.prepare('SELECT packs, opening FROM players WHERE id = ?1').bind(playerId),
     db.prepare('SELECT recipe_id, number, count FROM stamps WHERE player_id = ?1 AND count > 0').bind(playerId),
+    db.prepare('SELECT recipe_id FROM bonuses WHERE player_id = ?1').bind(playerId),
   ]);
   const p = (player.results as { packs: number; opening: string | null }[])[0];
   if (!p) throw new Error('Player not found');
@@ -27,7 +28,8 @@ export const readAlbum = async (db: D1Database, playerId: string): Promise<Album
   for (const s of stamps.results as { recipe_id: string; number: number; count: number }[]) {
     owned[stampKey({ recipeId: s.recipe_id, number: s.number })] = s.count;
   }
-  return { packs: p.packs, owned, opening: parseOpening(p.opening) };
+  const claimed = (bonuses.results as { recipe_id: string }[]).map((b) => b.recipe_id);
+  return { packs: p.packs, owned, opening: parseOpening(p.opening), claimed };
 };
 
 /** Spends a pack and draws it. False when there's no pack on hand or one is already open. */
@@ -39,9 +41,15 @@ export const openPack = async (db: D1Database, playerId: string, recipeIds: stri
   return res.meta.changes === 1;
 };
 
-/** Moves the opened pack into owned stamps. The second statement empties it, so filing twice adds nothing. */
-export const filePack = async (db: D1Database, playerId: string): Promise<void> => {
-  await db.batch([
+/**
+ * Moves the opened pack into owned stamps, then pays a bonus pack for each series it completed.
+ * Emptying the pack means filing twice adds nothing; the bonuses table's key means a series pays once,
+ * and changes() pays exactly as many packs as bonus rows were just added.
+ * Returns the recipe ids whose bonus this filing paid.
+ */
+export const filePack = async (db: D1Database, playerId: string): Promise<string[]> => {
+  const now = new Date().toISOString();
+  const results = await db.batch([
     db.prepare(
       `INSERT INTO stamps (player_id, recipe_id, number, count)
        SELECT ?1, json_extract(j.value, '$.recipeId'), json_extract(j.value, '$.number'), count(*)
@@ -51,7 +59,17 @@ export const filePack = async (db: D1Database, playerId: string): Promise<void> 
        ON CONFLICT (player_id, recipe_id, number) DO UPDATE SET count = count + excluded.count`,
     ).bind(playerId),
     db.prepare('UPDATE players SET opening = NULL WHERE id = ?1').bind(playerId),
+    db.prepare(
+      `INSERT INTO bonuses (player_id, recipe_id, claimed_at)
+       SELECT ?1, recipe_id, ?2 FROM stamps
+       WHERE player_id = ?1 AND number BETWEEN 1 AND 6 AND count > 0
+       GROUP BY recipe_id HAVING count(DISTINCT number) = 6
+       ON CONFLICT DO NOTHING`,
+    ).bind(playerId, now),
+    db.prepare('UPDATE players SET packs = packs + changes() WHERE id = ?1').bind(playerId),
+    db.prepare('SELECT recipe_id FROM bonuses WHERE player_id = ?1 AND claimed_at = ?2').bind(playerId, now),
   ]);
+  return (results[4].results as { recipe_id: string }[]).map((r) => r.recipe_id);
 };
 
 // A guest's album comes from their browser, so it can't be verified; these caps just keep
@@ -80,6 +98,10 @@ export const importGuestAlbum = async (db: D1Database, playerId: string, raw: un
     const ref = parseStampKey(key)!;
     stmts.push(db.prepare('INSERT INTO stamps (player_id, recipe_id, number, count) VALUES (?1, ?2, ?3, ?4)').bind(playerId, ref.recipeId, ref.number, count));
   }
+  // The guest already got the bonus pack for any series they finished on the device.
+  const done = completedSeries(Object.fromEntries(owned));
+  const now = new Date().toISOString();
+  for (const id of done) stmts.push(db.prepare('INSERT INTO bonuses (player_id, recipe_id, claimed_at) VALUES (?1, ?2, ?3)').bind(playerId, id, now));
   await db.batch(stmts);
 };
 

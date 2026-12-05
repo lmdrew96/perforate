@@ -34,8 +34,9 @@ export const PackOpening = ({ album, pack, series, onFiled }: Props): React.JSX.
   const file = async (): Promise<void> => {
     setFiling(true);
     try {
-      await filePack();
-      toast('Filed in your album');
+      const bonuses = await filePack();
+      const done = bonuses.map((id) => byId.get(id)?.name).filter(Boolean);
+      toast(done.length ? `${done.join(' & ')} complete · Pack earned` : 'Filed in your album');
       onFiled();
     } catch (err) {
       console.error('Could not file the pack', err);

@@ -111,7 +111,7 @@ export const TradeScreen = ({ album, series }: Props): React.JSX.Element => {
           <div key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <span className="ink" style={{ fontSize: 17 }}>{s.name}</span>
-              <span className="label">{have} of 6</span>
+              <span className="label">{album.claimed.includes(s.id) ? 'Bonus paid' : `${have} of 6`}</span>
             </div>
             <div className="meter" aria-hidden="true"><div style={{ width: `${(have / 6) * 100}%` }} /></div>
           </div>

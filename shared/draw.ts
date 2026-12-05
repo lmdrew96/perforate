@@ -57,3 +57,15 @@ export const tradeNeeds = (owned: Record<string, number>, picks: unknown): Map<s
   for (const [k, n] of need) if ((owned[k] ?? 0) - n < 1) return null;
   return need;
 };
+
+/** Series (recipe ids) whose numbers 1 to 6 are all in the album; the misprint isn't needed. */
+export const completedSeries = (owned: Record<string, number>): string[] => {
+  const have = new Map<string, Set<number>>();
+  for (const [key, n] of Object.entries(owned)) {
+    const ref = parseStampKey(key);
+    if (!ref || n < 1 || ref.number === 0) continue;
+    if (!have.has(ref.recipeId)) have.set(ref.recipeId, new Set());
+    have.get(ref.recipeId)!.add(ref.number);
+  }
+  return [...have].filter(([, nums]) => nums.size === 6).map(([id]) => id);
+};

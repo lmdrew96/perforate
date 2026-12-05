@@ -3,7 +3,7 @@
 //   here yet) starts with one free pack. Guests draw their packs on the device.
 // - A signed-in player's album lives on the server; packs are drawn and filed there.
 import { useSyncExternalStore } from 'react';
-import { drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
+import { completedSeries, drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
 import { dealRound, gradeRound, WIN_SCORE, type SortRound } from '../shared/sort';
 
@@ -13,8 +13,8 @@ export interface Account { status: 'checking' | 'guest' | 'player'; username: st
 interface Snapshot { account: Account; album: Album }
 
 const KEY = 'perforate:guest-album';
-const EMPTY: Album = { packs: 0, owned: {}, opening: null };
-const FIRST_VISIT: Album = { packs: 1, owned: {}, opening: null };
+const EMPTY: Album = { packs: 0, owned: {}, opening: null, claimed: [] };
+const FIRST_VISIT: Album = { packs: 1, owned: {}, opening: null, claimed: [] };
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
@@ -31,7 +31,8 @@ const readGuest = (): Album => {
         .map((s) => (s && typeof s.recipeId === 'string' ? parseStampKey(stampKey(s)) : null))
         .filter((s): s is StampRef => !!s)
       : null;
-    return { packs: isCount(v.packs) ? v.packs : 0, owned, opening: opening && opening.length ? opening : null };
+    const claimed = Array.isArray(v.claimed) ? v.claimed.filter((c): c is string => typeof c === 'string') : [];
+    return { packs: isCount(v.packs) ? v.packs : 0, owned, opening: opening && opening.length ? opening : null, claimed };
   } catch (err) {
     console.error('Could not read the guest album; starting fresh', err);
     return EMPTY;
@@ -77,7 +78,10 @@ window.addEventListener('storage', (e) => {
   emit();
 });
 
-type ServerReply = { player: { username: string } | null; album?: Album; error?: string; round?: SortRound; score?: number; earned?: boolean };
+type ServerReply = {
+  player: { username: string } | null; album?: Album; error?: string;
+  round?: SortRound; score?: number; earned?: boolean; bonuses?: string[];
+};
 
 const call = async (path: string, body?: unknown): Promise<ServerReply> => {
   const res = await fetch(path, {
@@ -123,13 +127,22 @@ export const openPack = async (recipeIds: string[]): Promise<void> => {
   saveGuest({ ...guest, packs: guest.packs - 1, opening: drawPack(recipeIds) });
 };
 
-/** Files the opened pack into the album; repeats raise the count. */
-export const filePack = async (): Promise<void> => {
-  if (account.status === 'player') return take(await call('/api/packs/file', {}));
-  if (!guest.opening) return;
+/**
+ * Files the opened pack into the album; repeats raise the count. Any series it completes
+ * pays its one-time bonus pack. Returns the recipe ids whose bonus was just paid.
+ */
+export const filePack = async (): Promise<string[]> => {
+  if (account.status === 'player') {
+    const r = await call('/api/packs/file', {});
+    take(r);
+    return r.bonuses ?? [];
+  }
+  if (!guest.opening) return [];
   const owned = { ...guest.owned };
   for (const s of guest.opening) owned[stampKey(s)] = (owned[stampKey(s)] ?? 0) + 1;
-  saveGuest({ ...guest, owned, opening: null });
+  const fresh = completedSeries(owned).filter((id) => !guest.claimed.includes(id));
+  saveGuest({ ...guest, owned, opening: null, packs: guest.packs + fresh.length, claimed: [...guest.claimed, ...fresh] });
+  return fresh;
 };
 
 /** Signing up takes the guest album along; this browser's guest album then starts empty (no second free pack). */
