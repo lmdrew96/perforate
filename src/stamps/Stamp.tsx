@@ -1,6 +1,8 @@
-// One stamp: perforated paper, a thin rounded frame around the art, and its caption.
+// One stamp, built like Kenning's: paper with a perforated edge cut by a CSS mask, the art
+// straight on the paper, and a one-line caption under it. The paper is sized to a whole number
+// of perforation pitches in both directions, so every hole lands centred on an edge.
 // The original gets an ORIGINAL rubber stamp; the misprint is on lavender paper with a MISPRINT mark.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Series } from '../../shared/series';
 import type { Tell } from '../../shared/sort';
 import { MISPRINT, printJob, stampLabel, type StampNumber } from './catalogue';
@@ -9,11 +11,18 @@ import { print } from './printer';
 type StampProps = {
   series: Series;
   number: StampNumber;
-  width?: number;          // CSS px across the paper
+  width?: number;          // CSS px across the paper (snapped to the perforation pitch)
   caption?: boolean;       // name and number under the art
   label?: string;          // what screen readers hear; defaults to the stamp's name and number
   forgery?: Tell;          // a Sort the mail fake: shifted palette, mirrored art or wrong perforations
 };
+
+// Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set wrong.
+const PERF = { pitch: 8, hole: 2.5 };
+const BAD_PERF = { pitch: 12, hole: 2 };
+const CAPTION_GAP = 5;
+
+const snap = (n: number, pitch: number, up = false): number => Math.max(4, up ? Math.ceil(n / pitch) : Math.round(n / pitch)) * pitch;
 
 export const Stamp = ({ series, number, width = 160, caption = true, label, forgery }: StampProps): React.JSX.Element => {
   const job = printJob(series, number, forgery);
@@ -51,17 +60,34 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
   const misprint = number === MISPRINT;
   const small = width < 130;
 
+  // Paper size: whole pitches across; art keeps LoomSeed's shape; height rounds up to whole pitches.
+  const perf = forgery === 'perf' ? BAD_PERF : PERF;
+  const pad = Math.max(perf.pitch, Math.round(width * 0.06));
+  const paperW = snap(width, perf.pitch);
+  const artW = paperW - pad * 2;
+  const artH = Math.round((artW * job.H) / job.W);
+  const fontSize = small ? 9 : 11;
+  const paperH = snap(pad + artH + (caption ? CAPTION_GAP + fontSize : 0) + pad * 0.75, perf.pitch, true);
+
+  const paperStyle = {
+    width: paperW,
+    height: paperH,
+    padding: `${pad}px ${pad}px 0`,
+    '--perf-pitch': `${perf.pitch}px`,
+    '--perf-hole': `${perf.hole}px`,
+  } as CSSProperties;
+
   return (
-    <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '') + (forgery === 'perf' ? ' stamp-bad-perf' : '')} style={{ width }} aria-label={label ?? stampLabel(series, number)}>
-      <div className="stamp-frame">
-        <div className="stamp-art" style={{ aspectRatio: `${job.W} / ${job.H}` }}>
+    <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} aria-label={label ?? stampLabel(series, number)}>
+      <div className="stamp-paper" style={paperStyle}>
+        <div className="stamp-art" style={{ width: artW, height: artH }}>
           {current && 'url' in current && <img src={current.url} alt="" style={forgery === 'mirror' ? { transform: 'scaleX(-1)' } : undefined} />}
           {current && 'error' in current && <span className="stamp-fault label">Couldn't print</span>}
         </div>
         {caption && (
-          <figcaption className="stamp-caption" style={{ fontSize: small ? 10 : 12 }}>
+          <figcaption className="stamp-caption" style={{ fontSize, marginTop: CAPTION_GAP }}>
             <span className="stamp-name">{series.name}</span>
-            <span>{misprint ? 'Misprint' : `No. ${number}`}</span>
+            <span className="stamp-no">{misprint ? 'Misprint' : `No. ${number}`}</span>
           </figcaption>
         )}
       </div>

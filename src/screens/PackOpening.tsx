@@ -66,7 +66,7 @@ export const PackOpening = ({ album, pack, series, onFiled }: Props): React.JSX.
               const s = byId.get(ref.recipeId);
               const n = ref.number as StampNumber;
               return (
-                <div key={i} className="pack-slot" style={{ width: STAMP_W + 18 }}>
+                <div key={i} className="pack-slot" style={{ width: 192 }}>
                   {!shown[i] ? (
                     <button
                       type="button"

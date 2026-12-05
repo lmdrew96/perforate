@@ -217,33 +217,36 @@ a:hover { color: var(--stamp-red); }
   .toast { animation: none; }
 }
 
-/* Stamps: white perforated paper, thin rounded frame, pixel-crisp art */
+/* Stamps (Kenning's build): paper with a perforated edge. The mask punches a grid of holes
+   centred on the edges and fills the middle with a solid block, so only the edge band is cut.
+   Stamp.tsx sizes the paper to whole pitches so every hole sits on an edge. The shadow lives
+   on the wrapper, so it follows the scallops instead of filling the holes. */
 .stamp {
-  --perf-hole: 4px;        /* radius of each perforation hole */
-  --perf-pitch: 12px;      /* distance between holes */
   --stamp-paper: var(--paper);
   margin: 0;
   position: relative;
   flex: none;
-  padding: 9px;
-  background: radial-gradient(circle, transparent var(--perf-hole), var(--stamp-paper) calc(var(--perf-hole) + 0.6px))
-    calc(var(--perf-pitch) / -2) calc(var(--perf-pitch) / -2) / var(--perf-pitch) var(--perf-pitch);
-  filter: drop-shadow(1px 2px 1.5px rgba(40, 25, 10, 0.42));
+  width: fit-content;
+  filter: drop-shadow(0 1.5px 1.5px rgba(40, 25, 10, 0.38));
 }
 .stamp-misprint { --stamp-paper: var(--paper-misprint); }
-.stamp-frame {
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  padding: 4px;
-  background: var(--stamp-paper);
+.stamp-paper {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  background: var(--stamp-paper);
+  -webkit-mask:
+    radial-gradient(circle, #0000 var(--perf-hole), #000 calc(var(--perf-hole) + 0.3px))
+      calc(var(--perf-pitch) / -2) calc(var(--perf-pitch) / -2) / var(--perf-pitch) var(--perf-pitch),
+    linear-gradient(#000 0 0) calc(var(--perf-pitch) / 2) calc(var(--perf-pitch) / 2) / calc(100% - var(--perf-pitch)) calc(100% - var(--perf-pitch)) no-repeat;
+  mask:
+    radial-gradient(circle, #0000 var(--perf-hole), #000 calc(var(--perf-hole) + 0.3px))
+      calc(var(--perf-pitch) / -2) calc(var(--perf-pitch) / -2) / var(--perf-pitch) var(--perf-pitch),
+    linear-gradient(#000 0 0) calc(var(--perf-pitch) / 2) calc(var(--perf-pitch) / 2) / calc(100% - var(--perf-pitch)) calc(100% - var(--perf-pitch)) no-repeat;
 }
 .stamp-art {
-  width: 100%;
+  flex: none;
   background: var(--art-blank);
-  border-radius: 4px;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -258,12 +261,18 @@ a:hover { color: var(--stamp-red); }
 .stamp-fault { font-size: 11px; }
 .stamp-caption {
   font-family: var(--font-label);
-  line-height: 1.1;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
   display: flex;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
 }
 .stamp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.stamp-no { flex: none; white-space: nowrap; }
 .stamp-mark {
   position: absolute;
   left: 50%;
@@ -322,7 +331,7 @@ a:hover { color: var(--stamp-red); }
 .album-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .empty-slot {
   width: 100%;
-  aspect-ratio: 150 / 124;
+  aspect-ratio: 152 / 128;   /* a 150px stamp: 152 × 128 paper */
   border: 2px dashed var(--slot-line);
   border-radius: var(--radius-card);
   background: rgba(200, 164, 122, 0.18);
@@ -361,7 +370,7 @@ a:hover { color: var(--stamp-red); }
 .pack-slot { display: flex; justify-content: center; }
 .face-down {
   width: 100%;
-  aspect-ratio: 208 / 168;
+  aspect-ratio: 192 / 152;   /* a 190px stamp: 192 × 152 paper */
   background: var(--card) repeating-linear-gradient(45deg, rgba(30, 26, 22, 0.06) 0 6px, transparent 6px 12px);
   border: 2px dashed var(--ink);
   border-radius: 16px;
@@ -496,8 +505,6 @@ input {
 
 .bare-button { background: transparent; border: none; padding: 0; border-radius: 12px; }
 
-/* A forgery's wrong perforations: smaller holes, spaced wider than a real sheet */
-.stamp-bad-perf { --perf-hole: 3px; --perf-pitch: 17px; }
 
 /* Return to sender, on the cubby wall */
 .cubby-return {
