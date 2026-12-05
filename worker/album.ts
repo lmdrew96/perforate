@@ -52,3 +52,32 @@ export const filePack = async (db: D1Database, playerId: string): Promise<void> 
     db.prepare('UPDATE players SET opening = NULL WHERE id = ?1').bind(playerId),
   ]);
 };
+
+// A guest's album comes from their browser, so it can't be verified; these caps just keep
+// nonsense out. Players don't trade with each other, so an inflated album only affects its owner.
+const MAX_GUEST_PACKS = 50;
+const MAX_GUEST_COUNT = 99;
+
+/** Moves a guest's album into a brand-new account. Anything malformed or unknown is dropped. */
+export const importGuestAlbum = async (db: D1Database, playerId: string, raw: unknown, recipeIds: string[]): Promise<void> => {
+  if (!raw || typeof raw !== 'object') return;
+  const g = raw as { packs?: unknown; owned?: unknown; opening?: unknown };
+  const known = new Set(recipeIds);
+  const owned = new Map<string, number>();
+  const add = (key: string, n: number): void => {
+    const ref = parseStampKey(key);
+    if (!ref || !known.has(ref.recipeId) || !Number.isInteger(n) || n < 1) return;
+    owned.set(key, Math.min(MAX_GUEST_COUNT, (owned.get(key) ?? 0) + n));
+  };
+  if (g.owned && typeof g.owned === 'object') for (const [k, n] of Object.entries(g.owned)) add(k, Number(n));
+  // A pack the guest drew but hadn't filed comes along as filed.
+  if (Array.isArray(g.opening)) for (const s of g.opening.slice(0, 5)) if (s && typeof s.recipeId === 'string') add(stampKey(s), 1);
+  const packs = Number.isInteger(g.packs) ? Math.max(0, Math.min(MAX_GUEST_PACKS, g.packs as number)) : 0;
+
+  const stmts = [db.prepare('UPDATE players SET packs = ?2 WHERE id = ?1').bind(playerId, packs)];
+  for (const [key, count] of owned) {
+    const ref = parseStampKey(key)!;
+    stmts.push(db.prepare('INSERT INTO stamps (player_id, recipe_id, number, count) VALUES (?1, ?2, ?3, ?4)').bind(playerId, ref.recipeId, ref.number, count));
+  }
+  await db.batch(stmts);
+};

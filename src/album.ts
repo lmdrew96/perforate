@@ -131,7 +131,27 @@ export const filePack = async (): Promise<void> => {
   saveGuest({ ...guest, owned, opening: null });
 };
 
-export const signUp = async (username: string, password: string): Promise<void> => take(await call('/api/signup', { username, password }));
+/** Signing up takes the guest album along; this browser's guest album then starts empty (no second free pack). */
+export const signUp = async (username: string, password: string): Promise<void> => {
+  const reply = await call('/api/signup', { username, password, guestAlbum: guest });
+  guest = EMPTY;
+  writeGuest(guest);
+  take(reply);
+};
+
+// The sign-up nudge shows once, after a guest files their first pack.
+const NUDGE_KEY = 'perforate:nudge-seen';
+export const shouldNudge = (): boolean => {
+  if (account.status !== 'guest') return false;
+  try {
+    if (localStorage.getItem(NUDGE_KEY)) return false;
+    localStorage.setItem(NUDGE_KEY, '1');
+    return true;
+  } catch (err) {
+    console.error('Could not remember the sign-up nudge', err);
+    return false;
+  }
+};
 export const signIn = async (username: string, password: string): Promise<void> => take(await call('/api/signin', { username, password }));
 export const signOut = async (): Promise<void> => take(await call('/api/signout', {}));
 

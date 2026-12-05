@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { AccountDialog, type AccountMode } from './AccountDialog';
-import { signOut, useAccount, useAlbum } from './album';
+import { shouldNudge, signOut, useAccount, useAlbum } from './album';
+import type { StampRef } from '../shared/draw';
+import type { StampNumber } from './stamps/catalogue';
 import { ProofSheet } from './ProofSheet';
 import { AlbumScreen } from './screens/AlbumScreen';
 import { Counter } from './screens/Counter';
@@ -21,6 +23,13 @@ export const App = (): React.JSX.Element => {
   const account = useAccount();
   const { series, loading, error } = useSeries();
   const [dialog, setDialog] = useState<AccountMode | null>(null);
+  const [held, setHeld] = useState<StampRef[]>([]);
+
+  // After a guest's first pack is filed, offer to keep it with an account (once).
+  const filed = (pack: StampRef[]): void => {
+    setTab('album');
+    if (shouldNudge()) { setHeld(pack); setDialog('nudge'); }
+  };
 
   const leave = async (): Promise<void> => {
     try {
@@ -49,7 +58,7 @@ export const App = (): React.JSX.Element => {
     if (account.status === 'checking') return <p className="label">Opening the counter…</p>;
     if (t === 'proofs') return <ProofSheet />;
     if (t === 'counter') {
-      if (album.opening) return <PackOpening album={album} pack={album.opening} series={series} onFiled={() => setTab('album')} />;
+      if (album.opening) return <PackOpening album={album} pack={album.opening} series={series} onFiled={() => filed(album.opening ?? [])} />;
       return <Counter album={album} series={series} onTab={setTab} />;
     }
     if (t === 'album') return <AlbumScreen album={album} series={series} loading={loading} />;
@@ -65,7 +74,17 @@ export const App = (): React.JSX.Element => {
     <Shell tab={tab} onTab={setTab} packs={album.packs} account={accountControls}>
       {error && <p role="alert" className="card" style={{ padding: 16, marginBottom: 20 }}>{error}</p>}
       {screen(tab)}
-      {dialog && <AccountDialog mode={dialog} onMode={setDialog} onClose={() => setDialog(null)} />}
+      {dialog && (
+        <AccountDialog
+          mode={dialog}
+          onMode={setDialog}
+          onClose={() => setDialog(null)}
+          held={held.flatMap((h) => {
+            const s = series.find((x) => x.id === h.recipeId);
+            return s ? [{ series: s, number: h.number as StampNumber }] : [];
+          })}
+        />
+      )}
     </Shell>
   );
 };

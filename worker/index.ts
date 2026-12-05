@@ -1,5 +1,5 @@
 // Perforate's server: a small JSON API under /api. Everything else is static files.
-import { filePack, openPack, readAlbum } from './album';
+import { filePack, importGuestAlbum, openPack, readAlbum } from './album';
 import { AuthError, clearCookie, createSession, currentPlayer, sessionCookie, signIn, signOut, signUp, type Player } from './auth';
 import { listSeries } from './loomseed';
 
@@ -9,7 +9,7 @@ interface Env {
   LOOMSEED: D1Database;
 }
 
-const MAX_BODY = 20_000;
+const MAX_BODY = 60_000;   // room for a full guest album moving over at sign-up
 
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(data), {
@@ -52,7 +52,10 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
     return player ? signedIn(req, env, player) : json({ player: null });
   }
   if (path === '/api/signup' && method === 'POST') {
-    const player = await signUp(env.DB, await readJson(req));
+    const body = await readJson(req);
+    const player = await signUp(env.DB, body);
+    // Signing up keeps the guest's album: their stamps and packs move into the new account.
+    if (body.guestAlbum) await importGuestAlbum(env.DB, player.id, body.guestAlbum, (await listSeries(env.LOOMSEED)).map((s) => s.id));
     const token = await createSession(env.DB, player.id);
     const res = await signedIn(req, env, player, 201);
     res.headers.append('Set-Cookie', sessionCookie(token));
