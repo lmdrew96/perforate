@@ -1,0 +1,78 @@
+// The player's album: packs on hand, stamps owned, and a pack being opened.
+// For now every player is a guest, so the album lives in this browser's localStorage.
+import { useSyncExternalStore } from 'react';
+import { drawPack, parseStampKey, stampKey, type StampRef } from '../shared/draw';
+
+export interface Album {
+  packs: number;
+  owned: Record<string, number>;     // stampKey -> how many
+  opening: StampRef[] | null;        // drawn but not yet filed; survives a reload
+}
+
+const KEY = 'perforate:guest-album';
+const EMPTY: Album = { packs: 0, owned: {}, opening: null };
+
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
+
+// Anything malformed in storage is dropped rather than trusted.
+const read = (): Album => {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return EMPTY;
+    const v = JSON.parse(raw) as Partial<Album>;
+    const owned: Record<string, number> = {};
+    for (const [k, n] of Object.entries(v.owned ?? {})) if (parseStampKey(k) && isCount(n) && n > 0) owned[k] = n;
+    const opening = Array.isArray(v.opening)
+      ? v.opening
+        .map((s) => (s && typeof s.recipeId === 'string' ? parseStampKey(stampKey(s)) : null))
+        .filter((s): s is StampRef => !!s)
+      : null;
+    return { packs: isCount(v.packs) ? v.packs : 0, owned, opening: opening && opening.length ? opening : null };
+  } catch (err) {
+    console.error('Could not read the guest album; starting fresh', err);
+    return EMPTY;
+  }
+};
+
+let album: Album = read();
+const listeners = new Set<() => void>();
+
+const save = (next: Album): void => {
+  album = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(album));
+  } catch (err) {
+    console.error('Could not save the guest album', err);
+  }
+  listeners.forEach((l) => l());
+};
+
+// Another tab changed the album: pick it up.
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY) return;
+  album = read();
+  listeners.forEach((l) => l());
+});
+
+export const useAlbum = (): Album =>
+  useSyncExternalStore(
+    (l) => { listeners.add(l); return () => listeners.delete(l); },
+    () => album,
+  );
+
+export const countOf = (a: Album, s: StampRef): number => a.owned[stampKey(s)] ?? 0;
+
+/** Uses a pack on hand and draws its stamps. They join the album when filed. */
+export const openPack = (recipeIds: string[]): void => {
+  if (album.opening) return; // finish the pack you're holding first
+  if (album.packs < 1) throw new Error('No packs on hand');
+  save({ ...album, packs: album.packs - 1, opening: drawPack(recipeIds) });
+};
+
+/** Files the opened pack into the album; repeats raise the count. */
+export const filePack = (): void => {
+  if (!album.opening) return;
+  const owned = { ...album.owned };
+  for (const s of album.opening) owned[stampKey(s)] = (owned[stampKey(s)] ?? 0) + 1;
+  save({ ...album, owned, opening: null });
+};
