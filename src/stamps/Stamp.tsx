@@ -17,6 +17,7 @@ type StampProps = {
   forgery?: Tell;          // a Sort the mail fake: shifted palette, mirrored art or wrong perforations
   enlarge?: boolean;       // clicking opens the stamp enlarged over a dimmed screen
   fullName?: boolean;      // wrap a long name onto more lines instead of cutting it off
+  marks?: boolean;         // ORIGINAL / MISPRINT rubber stamps (off when enlarged, to see the art)
 };
 
 // Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set wrong.
@@ -46,7 +47,7 @@ const nameLines = (name: string, room: number, fontSize: number): number => {
 };
 const NAME_LINE_HEIGHT = 1.15;
 
-export const Stamp = ({ series, number, width = 160, caption = true, label, forgery, enlarge = false, fullName = false }: StampProps): React.JSX.Element => {
+export const Stamp = ({ series, number, width = 160, caption = true, label, forgery, enlarge = false, fullName = false, marks = true }: StampProps): React.JSX.Element => {
   const job = printJob(series, number, forgery);
   const [art, setArt] = useState<{ key: string; url: string } | { key: string; error: true } | null>(null);
   const ref = useRef<HTMLElement>(null);
@@ -118,15 +119,15 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
           </figcaption>
         )}
       </div>
-      {number === 1 && <span className="stamp-mark" style={{ fontSize: small ? 10 : 14 }}>ORIGINAL</span>}
-      {misprint && <span className="stamp-mark stamp-mark-misprint" style={{ fontSize: small ? 10 : 14 }}>MISPRINT</span>}
+      {number === 1 && marks && <span className="stamp-mark" style={{ fontSize: small ? 10 : 14 }}>ORIGINAL</span>}
+      {misprint && marks && <span className="stamp-mark stamp-mark-misprint" style={{ fontSize: small ? 10 : 14 }}>MISPRINT</span>}
       {big && <EnlargedStamp series={series} number={number} onClose={() => setBig(false)} />}
     </figure>
   );
 };
 
 // The enlargement: just the stamp, zoomed whole over a dimmed screen, with an x off its top-right
-// corner. It's drawn at its usual size and zoomed, so its perforations, caption and marks grow with it.
+// corner. It's drawn at its usual size and zoomed, so its perforations and caption grow with it.
 // The name wraps instead of being cut off, since there's room to read it here.
 const BASE_W = 160;
 const CLOSE_ROOM = 28; // space kept around the stamp for the x that sits off its corner
@@ -150,7 +151,7 @@ const EnlargedStamp = ({ series, number, onClose }: { series: Series; number: St
       onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
       <div className="stamp-big">
         <div style={{ zoom }}>
-          <Stamp series={series} number={number} width={BASE_W} fullName />
+          <Stamp series={series} number={number} width={BASE_W} fullName marks={false} />
         </div>
         <button type="button" className="stamp-close" aria-label="Close" autoFocus onClick={() => dialog.current?.close()}>×</button>
       </div>
