@@ -111,6 +111,38 @@ a:hover { color: var(--stamp-red); }
   height: 8px;
   background: var(--airmail-stripe);
 }
+.shell-header {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+.shell-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 24px 40px;
+}
+@media (max-width: 560px) {
+  .shell-header { padding: 14px 16px; }
+  .shell-main { padding: 20px 16px 32px; }
+}
+
+/* Counter-window tabs */
+.tab {
+  font-family: var(--font-label);
+  font-size: 16px;
+  padding: 10px 14px;
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--ink);
+}
+.tab-on { background: var(--ink); color: var(--on-dark); }
 
 /* Pills: buttons, tabs, chips */
 .btn {

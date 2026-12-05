@@ -1,20 +1,21 @@
-// The counter. For now a single themed card; the header, tabs and screens arrive in later patches.
+import { Shell, useTab, type Tab } from './Shell';
 
-export const App = (): React.JSX.Element => (
-  <>
-    <div className="site-header">
-      <header style={{ maxWidth: 1200, margin: '0 auto', padding: '18px 24px', display: 'flex', alignItems: 'center', gap: 14 }}>
-        <span className="mark" style={{ fontSize: 32, transform: 'rotate(-2deg)' }}>PERFORATE</span>
-        <span className="label" style={{ fontSize: 13, lineHeight: 1.35 }}>Stamps printed from<br />your LoomSeed recipes</span>
-      </header>
-      <div className="airmail-edge" aria-hidden="true" />
-    </div>
-    <main style={{ maxWidth: 1200, margin: '0 auto', padding: '28px 24px 40px' }}>
-      <div className="card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 640 }}>
-        <p className="label-caps">Window 1 · New issues</p>
-        <h1 style={{ fontSize: 38 }}>The counter is opening soon</h1>
-        <p>Every stamp is printed from one of your LoomSeed recipes. Most are fresh printings with a new seed. Now and then you get the original, and very rarely a misprint.</p>
-      </div>
-    </main>
-  </>
-);
+const TITLES: Record<Tab, [string, string]> = {
+  counter: ['Window 1 · New issues', 'The counter'],
+  album: ['Your collection', 'Your album'],
+  trade: ['Window 2 · Exchange', 'Trade 3 doubles for a pack'],
+  sort: ['Window 3 · Sorting room', 'Sort the mail'],
+};
+
+export const App = (): React.JSX.Element => {
+  const [tab, setTab] = useTab();
+  const [kicker, title] = TITLES[tab];
+  return (
+    <Shell tab={tab} onTab={setTab} packs={0} username={null}>
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <p className="label-caps">{kicker}</p>
+        <h1 style={{ fontSize: 36 }}>{title}</h1>
+      </section>
+    </Shell>
+  );
+};
