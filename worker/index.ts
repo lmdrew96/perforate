@@ -2,6 +2,7 @@
 
 interface Env {
   ASSETS: Fetcher;
+  DB: D1Database;
 }
 
 const json = (data: unknown, status = 200): Response =>
