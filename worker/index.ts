@@ -1,7 +1,7 @@
 // Perforate's server: a small JSON API under /api. Everything else is static files.
 import { dealSort, filePack, finishSort, importGuestAlbum, openPack, readAlbum, tradeIn } from './album';
 import { AuthError, clearCookie, createSession, currentPlayer, sessionCookie, signIn, signOut, signUp, type Player } from './auth';
-import { listSeries } from './loomseed';
+import { activeIds, listSeries } from './loomseed';
 
 interface Env {
   ASSETS: Fetcher;
@@ -78,7 +78,7 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
   if (!player) return json({ error: 'Sign in first.' }, 401);
 
   if (path === '/api/packs/open' && method === 'POST') {
-    const ids = (await listSeries(env.LOOMSEED, env.DB)).map((s) => s.id);
+    const ids = activeIds(await listSeries(env.LOOMSEED, env.DB));
     if (ids.length === 0) return json({ error: 'There are no stamp series yet.' }, 409);
     if (await openPack(env.DB, player.id, ids)) return signedIn(req, env, player);
     const album = await readAlbum(env.DB, player.id);
@@ -94,7 +94,7 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
     return signedIn(req, env, player);
   }
   if (path === '/api/sort/deal' && method === 'POST') {
-    const ids = (await listSeries(env.LOOMSEED, env.DB)).map((s) => s.id);
+    const ids = activeIds(await listSeries(env.LOOMSEED, env.DB));
     if (ids.length < 2) return json({ error: 'There aren’t enough stamp series to sort yet.' }, 409);
     const kind = (await readJson(req)).kind === 'lookalike' ? 'lookalike' : 'series';
     const round = await dealSort(env.DB, player.id, ids, kind);

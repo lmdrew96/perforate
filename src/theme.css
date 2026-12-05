@@ -513,3 +513,6 @@ input {
   border: 3px dashed var(--stamp-red);
 }
 .cubby-return:hover:not(:disabled) { border-color: var(--stamp-red); border-style: solid; }
+
+/* A retired series' page: a small rubber stamp beside its name */
+.retired-mark { font-size: 13px; border-width: 2px; border-radius: var(--radius-pill); padding: 2px 8px 0; transform: rotate(-4deg); }

@@ -11,6 +11,7 @@ export interface Series {
   seed: number;          // the seed Nae saved: No. 1, the original, uses it as is
   colors: string[];      // hex thread colours, in order
   createdAt: string;
+  retired?: boolean;     // deleted in LoomSeed: kept for the stamps players own, never drawn again
 }
 
 export const KIND: Record<BoardId, string> = {

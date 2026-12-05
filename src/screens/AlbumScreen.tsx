@@ -19,7 +19,8 @@ const SeriesPage = ({ album, s }: { album: Album; s: Series }): React.JSX.Elemen
     <article className="album-page">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '6px 14px' }}>
         <h2 style={{ fontSize: 26 }}>{s.name}</h2>
-        <span className="label">{KIND[s.board]} · LoomSeed recipe</span>
+        {s.retired && <span className="mark retired-mark">RETIRED</span>}
+        <span className="label">{KIND[s.board]} · {s.retired ? 'no longer issued' : 'LoomSeed recipe'}</span>
         <span className={'chip' + (have === 6 ? ' chip-new' : '')} style={{ marginLeft: 'auto', padding: '4px 10px', fontSize: 14 }}>
           {have === 6 ? 'Series complete' : `${have} of 6`}
         </span>
@@ -47,11 +48,13 @@ const SeriesPage = ({ album, s }: { album: Album; s: Series }): React.JSX.Elemen
 };
 
 export const AlbumScreen = ({ album, series, loading }: Props): React.JSX.Element => {
-  const stats = albumStats(album, series.map((s) => s.id));
+  const stats = albumStats(album, series);
   const mine = series.filter((s) => started(album, s));
   const [showAll, setShowAll] = useState(false);
   const all = showAll || mine.length === 0;
-  const pages = all ? series : mine;
+  // Retired series only have a page for players who own stamps from them.
+  const pages = all ? series.filter((s) => !s.retired || started(album, s)) : mine;
+  const issued = series.filter((s) => !s.retired).length;
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
@@ -67,12 +70,12 @@ export const AlbumScreen = ({ album, series, loading }: Props): React.JSX.Elemen
             Started ({mine.length})
           </button>
           <button type="button" className={'tab' + (all ? ' tab-on' : '')} aria-pressed={all} onClick={() => setShowAll(true)}>
-            Every series ({series.length})
+            Every series ({issued})
           </button>
         </div>
       )}
       {loading && <p className="label">Fetching the catalogue…</p>}
-      {!loading && mine.length === 0 && series.length > 0 && (
+      {!loading && mine.length === 0 && issued > 0 && (
         <p className="panel" style={{ padding: '12px 16px' }}>Your album is empty so far. Open a pack at the counter and your first stamps land here.</p>
       )}
       {pages.map((s) => <SeriesPage key={s.id} album={album} s={s} />)}

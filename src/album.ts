@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { completedSeries, drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
+import type { Series } from '../shared/series';
 import { dealRound, gradeRound, LOOKALIKE_UNLOCK, WIN_SCORE, type RoundKind, type SortRound } from '../shared/sort';
 
 export type { Album } from '../shared/player';
@@ -222,16 +223,16 @@ export const numbersOwned = (a: Album, recipeId: string): number =>
 
 export interface AlbumStats { total: number; kinds: number; ofKinds: number; done: number }
 
-// Totals across series that still exist in LoomSeed.
-export const albumStats = (a: Album, recipeIds: string[]): AlbumStats => {
+// Totals across every series, retired ones included; "of N kinds" counts only series still issued.
+export const albumStats = (a: Album, series: Series[]): AlbumStats => {
   let total = 0, kinds = 0, done = 0;
-  for (const id of recipeIds) {
+  for (const s of series) {
     for (let n = 0; n <= 6; n++) {
-      const c = a.owned[`${id}:${n}`] ?? 0;
+      const c = a.owned[`${s.id}:${n}`] ?? 0;
       total += c;
       if (c > 0) kinds += 1;
     }
-    if (numbersOwned(a, id) === 6) done += 1;
+    if (numbersOwned(a, s.id) === 6) done += 1;
   }
-  return { total, kinds, ofKinds: recipeIds.length * 7, done };
+  return { total, kinds, ofKinds: series.filter((s) => !s.retired).length * 7, done };
 };

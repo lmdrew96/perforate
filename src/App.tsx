@@ -20,6 +20,8 @@ export const App = (): React.JSX.Element => {
   const album = useAlbum();
   const account = useAccount();
   const { series, loading, error } = useSeries();
+  // Retired series (deleted in LoomSeed) stay in albums but are never dealt in Sort the mail.
+  const active = series.filter((s) => !s.retired);
   const [dialog, setDialog] = useState<AccountMode | null>(null);
   const [held, setHeld] = useState<StampRef[]>([]);
 
@@ -60,7 +62,7 @@ export const App = (): React.JSX.Element => {
       return <Counter album={album} series={series} onTab={setTab} />;
     }
     if (t === 'album') return <AlbumScreen album={album} series={series} loading={loading} />;
-    if (t === 'sort') return <SortScreen album={album} series={series} />;
+    if (t === 'sort') return <SortScreen album={album} series={active} />;
     return <TradeScreen album={album} series={series} />;
   };
 

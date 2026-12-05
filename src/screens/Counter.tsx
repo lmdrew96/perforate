@@ -25,8 +25,9 @@ const EARN: { window: string; title: string; text: string; action: string; tab: 
 export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
   const toast = useToast();
   const noPacks = album.packs < 1;
-  const featured = todaysSeries(series);
-  const stats = albumStats(album, series.map((s) => s.id));
+  const active = series.filter((s) => !s.retired);
+  const featured = todaysSeries(active);
+  const stats = albumStats(album, series);
   const progress = series
     .map((s) => ({ s, have: numbersOwned(album, s.id) }))
     .filter((p) => p.have > 0)
@@ -36,7 +37,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
   const open = async (): Promise<void> => {
     setBusy(true);
     try {
-      await openPack(series.map((s) => s.id));
+      await openPack(active.map((s) => s.id));
     } catch (err) {
       console.error('Could not open a pack', err);
       toast(err instanceof Error ? err.message : 'Could not open a pack');
@@ -62,7 +63,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
             <p className="label-caps">Window 1 · New issues</p>
             <h1 style={{ fontSize: 38 }}>{noPacks ? 'No packs on hand' : `${album.packs} ${album.packs === 1 ? 'pack is' : 'packs are'} waiting`}</h1>
             <p>Every stamp is printed from one of your LoomSeed recipes. Most are fresh printings with a new seed. Now and then you get the original, and very rarely a misprint.</p>
-            <button type="button" className="btn-stamp" style={{ alignSelf: 'flex-start' }} disabled={noPacks || busy || series.length === 0} onClick={open}>
+            <button type="button" className="btn-stamp" style={{ alignSelf: 'flex-start' }} disabled={noPacks || busy || active.length === 0} onClick={open}>
               Open a pack
             </button>
             {noPacks && <p className="label">No packs on hand. Earn one at another window.</p>}
@@ -112,7 +113,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
               </div>
             ))
           )}
-          {progress.length > 0 && <p className="label" style={{ fontSize: 13 }}>{series.length - progress.length} more series not started yet.</p>}
+          {progress.length > 0 && <p className="label" style={{ fontSize: 13 }}>{active.filter((s) => numbersOwned(album, s.id) === 0).length} more series not started yet.</p>}
         </div>
       </aside>
     </div>
