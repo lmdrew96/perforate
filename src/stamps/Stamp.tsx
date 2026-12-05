@@ -1,6 +1,6 @@
 // One stamp: perforated paper, a thin rounded frame around the art, and its caption.
 // The original gets an ORIGINAL rubber stamp; the misprint is on lavender paper with a MISPRINT mark.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Series } from '../../shared/series';
 import { MISPRINT, printJob, stampLabel, type StampNumber } from './catalogue';
 import { print } from './printer';
@@ -15,8 +15,23 @@ type StampProps = {
 export const Stamp = ({ series, number, width = 160, caption = true }: StampProps): React.JSX.Element => {
   const job = printJob(series, number);
   const [art, setArt] = useState<{ key: string; url: string } | { key: string; error: true } | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  const [near, setNear] = useState(false);
+
+  // Only print once the stamp is near the screen, so a long album doesn't grow every stamp at once.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    if (!('IntersectionObserver' in window)) { setNear(true); return; }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setNear(true); io.disconnect(); }
+    }, { rootMargin: '300px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
 
   useEffect(() => {
+    if (!near) return;
     let live = true;
     print(job).then(
       (url) => { if (live) setArt({ key: job.key, url }); },
@@ -27,14 +42,14 @@ export const Stamp = ({ series, number, width = 160, caption = true }: StampProp
     );
     return () => { live = false; };
     // The key covers everything that changes the print.
-  }, [job.key]);
+  }, [job.key, near]);
 
   const current = art && art.key === job.key ? art : null;
   const misprint = number === MISPRINT;
   const small = width < 130;
 
   return (
-    <figure className={'stamp' + (misprint ? ' stamp-misprint' : '')} style={{ width }} aria-label={stampLabel(series, number)}>
+    <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} style={{ width }} aria-label={stampLabel(series, number)}>
       <div className="stamp-frame">
         <div className="stamp-art" style={{ aspectRatio: `${job.W} / ${job.H}` }}>
           {current && 'url' in current && <img src={current.url} alt="" />}

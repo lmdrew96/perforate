@@ -1,12 +1,12 @@
 import { useAlbum } from './album';
+import { AlbumScreen } from './screens/AlbumScreen';
 import { ProofSheet } from './ProofSheet';
 import { Counter } from './screens/Counter';
 import { PackOpening } from './screens/PackOpening';
 import { useSeries } from './series';
 import { Shell, useTab, type Tab } from './Shell';
 
-const TITLES: Record<'album' | 'trade' | 'sort', [string, string]> = {
-  album: ['Your collection', 'Your album'],
+const TITLES: Record<'trade' | 'sort', [string, string]> = {
   trade: ['Window 2 · Exchange', 'Trade 3 doubles for a pack'],
   sort: ['Window 3 · Sorting room', 'Sort the mail'],
 };
@@ -14,7 +14,7 @@ const TITLES: Record<'album' | 'trade' | 'sort', [string, string]> = {
 export const App = (): React.JSX.Element => {
   const [tab, setTab] = useTab();
   const album = useAlbum();
-  const { series, error } = useSeries();
+  const { series, loading, error } = useSeries();
 
   const screen = (t: Tab): React.JSX.Element => {
     if (t === 'proofs') return <ProofSheet />;
@@ -22,6 +22,7 @@ export const App = (): React.JSX.Element => {
       if (album.opening) return <PackOpening album={album} pack={album.opening} series={series} onFiled={() => setTab('album')} />;
       return <Counter album={album} series={series} />;
     }
+    if (t === 'album') return <AlbumScreen album={album} series={series} loading={loading} />;
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <p className="label-caps">{TITLES[t][0]}</p>

@@ -281,6 +281,34 @@ a:hover { color: var(--stamp-red); }
 }
 .stamp-mark-misprint { color: var(--misprint-ink); border-color: var(--misprint-ink); }
 
+/* Album pages: ruled pale-blue paper */
+.album-page {
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(var(--panel) 0 31px, var(--panel-line) 31px 32px);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  box-shadow: 0 5px 14px rgba(40, 25, 10, 0.28);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.album-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.empty-slot {
+  width: 100%;
+  aspect-ratio: 150 / 124;
+  border: 2px dashed var(--slot-line);
+  border-radius: var(--radius-card);
+  background: rgba(200, 164, 122, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.empty-slot-misprint { background: rgba(238, 228, 242, 0.6); }
+@media (max-width: 560px) {
+  .album-page { padding: 14px; }
+}
+
 /* Pack opening */
 .pack-envelope {
   width: 300px;

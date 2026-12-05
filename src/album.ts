@@ -89,3 +89,23 @@ export const filePack = (): void => {
   for (const s of album.opening) owned[stampKey(s)] = (owned[stampKey(s)] ?? 0) + 1;
   save({ ...album, owned, opening: null });
 };
+
+/** How many of a series' six numbers (not the misprint) the album holds. */
+export const numbersOwned = (a: Album, recipeId: string): number =>
+  [1, 2, 3, 4, 5, 6].filter((n) => (a.owned[`${recipeId}:${n}`] ?? 0) > 0).length;
+
+export interface AlbumStats { total: number; kinds: number; ofKinds: number; done: number }
+
+// Totals across series that still exist in LoomSeed.
+export const albumStats = (a: Album, recipeIds: string[]): AlbumStats => {
+  let total = 0, kinds = 0, done = 0;
+  for (const id of recipeIds) {
+    for (let n = 0; n <= 6; n++) {
+      const c = a.owned[`${id}:${n}`] ?? 0;
+      total += c;
+      if (c > 0) kinds += 1;
+    }
+    if (numbersOwned(a, id) === 6) done += 1;
+  }
+  return { total, kinds, ofKinds: recipeIds.length * 7, done };
+};
