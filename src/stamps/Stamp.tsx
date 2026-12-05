@@ -14,15 +14,16 @@ type StampProps = {
   width?: number;          // CSS px across the paper (snapped to the perforation pitch)
   caption?: boolean;       // name and number under the art
   label?: string;          // what screen readers hear; defaults to the stamp's name and number
-  forgery?: Tell;          // a Sort the mail fake: shifted palette, mirrored art or wrong perforations
+  forgery?: Tell;          // a Sort the mail fake: wrong colours, chunky perforations or crooked art
   enlarge?: boolean;       // clicking opens the stamp enlarged over a dimmed screen
   fullName?: boolean;      // wrap a long name onto more lines instead of cutting it off
   marks?: boolean;         // ORIGINAL / MISPRINT rubber stamps (off when enlarged, to see the art)
 };
 
-// Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set wrong.
+// Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set badly wrong:
+// big holes spaced wide, so the edge looks chunky next to any real stamp.
 const PERF = { pitch: 8, hole: 2.5 };
-const BAD_PERF = { pitch: 12, hole: 2 };
+const BAD_PERF = { pitch: 16, hole: 5.5 };
 const CAPTION_GAP = 5;
 
 const snap = (n: number, pitch: number, up = false): number => Math.max(4, up ? Math.ceil(n / pitch) : Math.round(n / pitch)) * pitch;
@@ -96,6 +97,10 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
   const captionH = lines > 1 ? Math.ceil(lines * fontSize * NAME_LINE_HEIGHT) : fontSize;
   const paperH = snap(pad + artH + (caption ? CAPTION_GAP + captionH : 0) + pad * 0.75, perf.pitch, true);
 
+  // An off-centre forgery: the art printed crooked, slid toward one corner, so the margins are lopsided.
+  const crooked = forgery === 'offcenter' || forgery === 'mirror';
+  const artStyle: CSSProperties = { width: artW, height: artH, ...(crooked ? { transform: `translate(${Math.round(pad * 0.85)}px, ${Math.round(pad * 0.55)}px) rotate(-3deg)` } : {}) };
+
   const paperStyle = {
     width: paperW,
     height: paperH,
@@ -108,8 +113,8 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
     <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} aria-label={label ?? stampLabel(series, number)}>
       {enlarge && <button type="button" className="stamp-enlarge" aria-label={`Enlarge ${stampLabel(series, number)}`} onClick={() => setBig(true)} />}
       <div className="stamp-paper" style={paperStyle}>
-        <div className="stamp-art" style={{ width: artW, height: artH }}>
-          {current && 'url' in current && <img src={current.url} alt="" style={forgery === 'mirror' ? { transform: 'scaleX(-1)' } : undefined} />}
+        <div className="stamp-art" style={artStyle}>
+          {current && 'url' in current && <img src={current.url} alt="" />}
           {current && 'error' in current && <span className="stamp-fault label">Couldn't print</span>}
         </div>
         {caption && (

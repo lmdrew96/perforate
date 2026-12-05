@@ -1,0 +1,191 @@
+diff --git a/docs/Perforate spec.md b/docs/Perforate spec.md
+index f4ef4c9..ebd7603 100644
+--- a/docs/Perforate spec.md	
++++ b/docs/Perforate spec.md	
+@@ -45,7 +45,7 @@ Sort the mail gets harder through lookalikes and forgeries, so players have to r
+ 1. Each round deals 8 letters, each carrying one stamp, and the player drops each letter in a cubby.
+ 2. Early rounds: cubbies are series (Drift, Tidewater, Coastline and so on). This is what the mockup does now.
+ 3. Later rounds (lookalikes): cubbies are catalogue numbers inside one series, so Drift No. 3 has to be told apart from Drift No. 5.
+-4. Forgeries: 1 or 2 letters per round carry a fake, printed from the same recipe with one thing off (a shifted palette, a mirrored image, wrong perforation spacing). Fakes go in a "Return to sender" slot.
++4. Forgeries: 1 or 2 letters per round carry a fake, printed from the same recipe with one thing off (clearly wrong colors, big chunky perforations, or the art printed crooked on the paper; each shows on any art). After a forgery is sorted, the game says what gave it away. Fakes go in a "Return to sender" slot.
+ 5. Scoring: each correct letter is a point; a forgery sorted into a cubby costs a point. 6 of 8 earns a pack.
+ 
+ - Rounds move from series to lookalikes as the player keeps winning (exact pacing is an open question below).
+diff --git a/shared/sort.ts b/shared/sort.ts
+index fc46151..ad908a5 100644
+--- a/shared/sort.ts
++++ b/shared/sort.ts
+@@ -5,7 +5,8 @@
+ // - series: five series get a cubby each; a letter goes in its series' cubby.
+ // - lookalike (unlocked after 3 won rounds): one series, a cubby per number 1-6;
+ //   a letter goes in the cubby for its exact number, so Drift No. 3 vs Drift No. 5.
+-// Every round also slips in 1 or 2 forgeries: printed from the same recipe with one thing off.
++// Every round also slips in 1 or 2 forgeries: printed from the same recipe with one thing loudly off
++// (wrong colours, chunky perforations, or art printed crooked), so a close look always catches them.
+ // They belong in Return to sender; sorting one into a cubby costs a point.
+ import { secureRandom, stampKey, type StampRef } from './draw';
+ 
+@@ -16,10 +17,11 @@ export const LOOKALIKE_UNLOCK = 3;   // won rounds
+ 
+ export type RoundKind = 'series' | 'lookalike';
+ 
+-/** What's off about a forgery. */
+-export type Tell = 'palette' | 'mirror' | 'perf';
+-// A mirror can only be spotted beside the very same printing, which only lookalike cubbies show.
+-const TELLS: Record<RoundKind, Tell[]> = { series: ['palette', 'perf'], lookalike: ['palette', 'mirror', 'perf'] };
++/** What's off about a forgery: wrong colours, a coarse perforator, or the art printed crooked.
++ *  'mirror' is no longer dealt (symmetric art hid it); a round saved with it draws it as 'offcenter'. */
++export type Tell = 'palette' | 'offcenter' | 'perf' | 'mirror';
++// Every tell shows on any art, so every kind of round can deal all three.
++const DEALT_TELLS: Tell[] = ['palette', 'offcenter', 'perf'];
+ 
+ export const RETURN_TO_SENDER = 'return';
+ 
+@@ -54,7 +56,7 @@ const spread = <T,>(cubbies: T[], rand: () => number): T[] =>
+ const forge = (round: SortRound, rand: () => number): SortRound => {
+   const count = 1 + Math.floor(rand() * 2);
+   const picks = shuffle(round.letters.map((_, i) => i), rand).slice(0, count);
+-  const tells = TELLS[round.kind];
++  const tells = DEALT_TELLS;
+   const letters = round.letters.map((l, i) => (picks.includes(i) ? { ...l, forgery: tells[Math.floor(rand() * tells.length)] } : l));
+   return { ...round, letters };
+ };
+@@ -93,5 +95,5 @@ export const isSortRound = (v: unknown): v is SortRound => {
+   return !!r && (r.kind === 'series' || r.kind === 'lookalike') && Array.isArray(r.cubbies) && Array.isArray(r.letters) &&
+     r.letters.length === LETTERS && r.cubbies.every((c) => typeof c === 'string') &&
+     r.letters.every((l) => l && typeof l.recipeId === 'string' && Number.isInteger(l.number) &&
+-      (l.forgery === undefined || l.forgery === 'palette' || l.forgery === 'mirror' || l.forgery === 'perf'));
++      (l.forgery === undefined || l.forgery === 'palette' || l.forgery === 'offcenter' || l.forgery === 'perf' || l.forgery === 'mirror'));
+ };
+diff --git a/src/screens/SortScreen.tsx b/src/screens/SortScreen.tsx
+index 8c6dc51..c321145 100644
+--- a/src/screens/SortScreen.tsx
++++ b/src/screens/SortScreen.tsx
+@@ -4,12 +4,20 @@
+ import { useState } from 'react';
+ import { parseStampKey } from '../../shared/draw';
+ import { KIND, type Series } from '../../shared/series';
+-import { answerFor, LETTERS, LOOKALIKE_UNLOCK, RETURN_TO_SENDER, WIN_SCORE, type Letter, type RoundKind, type SortRound } from '../../shared/sort';
++import { answerFor, LETTERS, LOOKALIKE_UNLOCK, RETURN_TO_SENDER, WIN_SCORE, type Letter, type RoundKind, type SortRound, type Tell } from '../../shared/sort';
+ import { dealSort, finishSort, type Album } from '../album';
+ import { Stamp } from '../stamps/Stamp';
+ import type { StampNumber } from '../stamps/catalogue';
+ import { useToast } from '../Toast';
+ 
++// What gave a forgery away, said after it's sorted, so players learn what to look for.
++const TELL_HINT: Record<Tell, string> = {
++  palette: 'the colors are wrong',
++  perf: 'the perforations are too big',
++  offcenter: 'the art is printed crooked',
++  mirror: 'the art is printed crooked',
++};
++
+ type Props = { album: Album; series: Series[] };
+ type Result = { score: number; earned: boolean };
+ 
+@@ -67,7 +75,7 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
+   const letter = round && playing ? round.letters[i] : null;
+   const letterSeries = letter ? byId.get(letter.recipeId) : undefined;
+   const prev = round && i > 0 && !result ? round.letters[i - 1] : null;
+-  const last = round && prev ? { ok: answers[i - 1] === answerFor(round.kind, prev), right: nameOf(round, prev), forged: !!prev.forgery } : null;
++  const last = round && prev ? { ok: answers[i - 1] === answerFor(round.kind, prev), right: nameOf(round, prev), forged: !!prev.forgery, tell: prev.forgery ? TELL_HINT[prev.forgery] : '' } : null;
+   const liveScore = round ? answers.filter((a, j) => a === answerFor(round.kind, round.letters[j])).length : 0;
+   const lookSeries = round?.kind === 'lookalike' ? byId.get(round.letters[0].recipeId) : undefined;
+ 
+@@ -116,8 +124,8 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
+             <p aria-live="polite" className="label" style={{ fontSize: 16, minHeight: 22, color: last ? (last.ok ? 'var(--good)' : 'var(--stamp-red)') : 'var(--ink)' }}>
+               {last
+                 ? last.ok
+-                  ? last.forged ? 'Good eye: that was a forgery. Back it goes.' : `Right: that was ${last.right}.`
+-                  : last.forged ? 'That was a forgery! It should have gone back to sender. (−1)' : `Not quite: that one was ${last.right}.`
++                  ? last.forged ? `Good eye: that was a forgery (${last.tell}). Back it goes.` : `Right: that was ${last.right}.`
++                  : last.forged ? `That was a forgery: ${last.tell}. It should have gone back to sender. (−1)` : `Not quite: that one was ${last.right}.`
+                 : 'Which cubby does this letter go in? Spot a fake? Return it to sender.'}
+             </p>
+           </div>
+diff --git a/src/stamps/Stamp.tsx b/src/stamps/Stamp.tsx
+index b7f3fc5..4ab524b 100644
+--- a/src/stamps/Stamp.tsx
++++ b/src/stamps/Stamp.tsx
+@@ -14,15 +14,16 @@ type StampProps = {
+   width?: number;          // CSS px across the paper (snapped to the perforation pitch)
+   caption?: boolean;       // name and number under the art
+   label?: string;          // what screen readers hear; defaults to the stamp's name and number
+-  forgery?: Tell;          // a Sort the mail fake: shifted palette, mirrored art or wrong perforations
++  forgery?: Tell;          // a Sort the mail fake: wrong colours, chunky perforations or crooked art
+   enlarge?: boolean;       // clicking opens the stamp enlarged over a dimmed screen
+   fullName?: boolean;      // wrap a long name onto more lines instead of cutting it off
+   marks?: boolean;         // ORIGINAL / MISPRINT rubber stamps (off when enlarged, to see the art)
+ };
+ 
+-// Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set wrong.
++// Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set badly wrong:
++// big holes spaced wide, so the edge looks chunky next to any real stamp.
+ const PERF = { pitch: 8, hole: 2.5 };
+-const BAD_PERF = { pitch: 12, hole: 2 };
++const BAD_PERF = { pitch: 16, hole: 5.5 };
+ const CAPTION_GAP = 5;
+ 
+ const snap = (n: number, pitch: number, up = false): number => Math.max(4, up ? Math.ceil(n / pitch) : Math.round(n / pitch)) * pitch;
+@@ -96,6 +97,10 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
+   const captionH = lines > 1 ? Math.ceil(lines * fontSize * NAME_LINE_HEIGHT) : fontSize;
+   const paperH = snap(pad + artH + (caption ? CAPTION_GAP + captionH : 0) + pad * 0.75, perf.pitch, true);
+ 
++  // An off-centre forgery: the art printed crooked, slid toward one corner, so the margins are lopsided.
++  const crooked = forgery === 'offcenter' || forgery === 'mirror';
++  const artStyle: CSSProperties = { width: artW, height: artH, ...(crooked ? { transform: `translate(${Math.round(pad * 0.85)}px, ${Math.round(pad * 0.55)}px) rotate(-3deg)` } : {}) };
++
+   const paperStyle = {
+     width: paperW,
+     height: paperH,
+@@ -108,8 +113,8 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
+     <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} aria-label={label ?? stampLabel(series, number)}>
+       {enlarge && <button type="button" className="stamp-enlarge" aria-label={`Enlarge ${stampLabel(series, number)}`} onClick={() => setBig(true)} />}
+       <div className="stamp-paper" style={paperStyle}>
+-        <div className="stamp-art" style={{ width: artW, height: artH }}>
+-          {current && 'url' in current && <img src={current.url} alt="" style={forgery === 'mirror' ? { transform: 'scaleX(-1)' } : undefined} />}
++        <div className="stamp-art" style={artStyle}>
++          {current && 'url' in current && <img src={current.url} alt="" />}
+           {current && 'error' in current && <span className="stamp-fault label">Couldn't print</span>}
+         </div>
+         {caption && (
+diff --git a/src/stamps/catalogue.ts b/src/stamps/catalogue.ts
+index f4bd7c2..cefb57d 100644
+--- a/src/stamps/catalogue.ts
++++ b/src/stamps/catalogue.ts
+@@ -31,8 +31,25 @@ export interface PrintJob {
+   misprint: boolean;
+ }
+ 
++// A palette forgery's inks: every colour's hue swung halfway round the wheel, so warm art prints
++// cold and cold art prints warm. Near-grey colours have no hue to swing, so their lightness flips.
++const forgedInk = (hex: string): string => {
++  const n = parseInt(hex.slice(1), 16);
++  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
++  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
++  let l = (max + min) / 2;
++  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
++  let h = d === 0 ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
++  h = (h * 60 + 180 + 360) % 360;
++  if (sat < 0.15) l = 1 - l;
++  const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
++  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
++  const to = (v: number): string => Math.round((v + m) * 255).toString(16).padStart(2, '0');
++  return ('#' + to(r1) + to(g1) + to(b1)).toUpperCase();
++};
++
+ // LoomSeed grows every recipe 3:2 at its saved pixel width, so the stamp art does too.
+-// A palette forgery is printed with the thread colours shifted one place along.
++// A palette forgery is printed in forged inks (see above).
+ export const printJob = (s: Series, n: StampNumber, forgery?: Tell): PrintJob => {
+   const P = fullParams(s.board, s.params);
+   const W = Math.round(P.px);
+@@ -44,7 +61,7 @@ export const printJob = (s: Series, n: StampNumber, forgery?: Tell): PrintJob =>
+     W,
+     H: Math.round((W * 2) / 3),
+     seed: seedFor(s, n),
+-    colors: shifted ? [...s.colors.slice(1), s.colors[0]] : s.colors,
++    colors: shifted ? s.colors.map(forgedInk) : s.colors,
+     dither: !!P.dither,
+     misprint: n === MISPRINT,
+   };

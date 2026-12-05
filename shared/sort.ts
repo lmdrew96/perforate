@@ -5,7 +5,8 @@
 // - series: five series get a cubby each; a letter goes in its series' cubby.
 // - lookalike (unlocked after 3 won rounds): one series, a cubby per number 1-6;
 //   a letter goes in the cubby for its exact number, so Drift No. 3 vs Drift No. 5.
-// Every round also slips in 1 or 2 forgeries: printed from the same recipe with one thing off.
+// Every round also slips in 1 or 2 forgeries: printed from the same recipe with one thing loudly off
+// (wrong colours, chunky perforations, or art printed crooked), so a close look always catches them.
 // They belong in Return to sender; sorting one into a cubby costs a point.
 import { secureRandom, stampKey, type StampRef } from './draw';
 
@@ -16,10 +17,11 @@ export const LOOKALIKE_UNLOCK = 3;   // won rounds
 
 export type RoundKind = 'series' | 'lookalike';
 
-/** What's off about a forgery. */
-export type Tell = 'palette' | 'mirror' | 'perf';
-// A mirror can only be spotted beside the very same printing, which only lookalike cubbies show.
-const TELLS: Record<RoundKind, Tell[]> = { series: ['palette', 'perf'], lookalike: ['palette', 'mirror', 'perf'] };
+/** What's off about a forgery: wrong colours, a coarse perforator, or the art printed crooked.
+ *  'mirror' is no longer dealt (symmetric art hid it); a round saved with it draws it as 'offcenter'. */
+export type Tell = 'palette' | 'offcenter' | 'perf' | 'mirror';
+// Every tell shows on any art, so every kind of round can deal all three.
+const DEALT_TELLS: Tell[] = ['palette', 'offcenter', 'perf'];
 
 export const RETURN_TO_SENDER = 'return';
 
@@ -54,7 +56,7 @@ const spread = <T,>(cubbies: T[], rand: () => number): T[] =>
 const forge = (round: SortRound, rand: () => number): SortRound => {
   const count = 1 + Math.floor(rand() * 2);
   const picks = shuffle(round.letters.map((_, i) => i), rand).slice(0, count);
-  const tells = TELLS[round.kind];
+  const tells = DEALT_TELLS;
   const letters = round.letters.map((l, i) => (picks.includes(i) ? { ...l, forgery: tells[Math.floor(rand() * tells.length)] } : l));
   return { ...round, letters };
 };
@@ -93,5 +95,5 @@ export const isSortRound = (v: unknown): v is SortRound => {
   return !!r && (r.kind === 'series' || r.kind === 'lookalike') && Array.isArray(r.cubbies) && Array.isArray(r.letters) &&
     r.letters.length === LETTERS && r.cubbies.every((c) => typeof c === 'string') &&
     r.letters.every((l) => l && typeof l.recipeId === 'string' && Number.isInteger(l.number) &&
-      (l.forgery === undefined || l.forgery === 'palette' || l.forgery === 'mirror' || l.forgery === 'perf'));
+      (l.forgery === undefined || l.forgery === 'palette' || l.forgery === 'offcenter' || l.forgery === 'perf' || l.forgery === 'mirror'));
 };

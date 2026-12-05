@@ -45,7 +45,7 @@ Sort the mail gets harder through lookalikes and forgeries, so players have to r
 1. Each round deals 8 letters, each carrying one stamp, and the player drops each letter in a cubby.
 2. Early rounds: cubbies are series (Drift, Tidewater, Coastline and so on). This is what the mockup does now.
 3. Later rounds (lookalikes): cubbies are catalogue numbers inside one series, so Drift No. 3 has to be told apart from Drift No. 5.
-4. Forgeries: 1 or 2 letters per round carry a fake, printed from the same recipe with one thing off (a shifted palette, a mirrored image, wrong perforation spacing). Fakes go in a "Return to sender" slot.
+4. Forgeries: 1 or 2 letters per round carry a fake, printed from the same recipe with one thing off (clearly wrong colors, big chunky perforations, or the art printed crooked on the paper; each shows on any art). After a forgery is sorted, the game says what gave it away. Fakes go in a "Return to sender" slot.
 5. Scoring: each correct letter is a point; a forgery sorted into a cubby costs a point. 6 of 8 earns a pack.
 
 - Rounds move from series to lookalikes as the player keeps winning (exact pacing is an open question below).

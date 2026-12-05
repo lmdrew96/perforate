@@ -4,11 +4,19 @@
 import { useState } from 'react';
 import { parseStampKey } from '../../shared/draw';
 import { KIND, type Series } from '../../shared/series';
-import { answerFor, LETTERS, LOOKALIKE_UNLOCK, RETURN_TO_SENDER, WIN_SCORE, type Letter, type RoundKind, type SortRound } from '../../shared/sort';
+import { answerFor, LETTERS, LOOKALIKE_UNLOCK, RETURN_TO_SENDER, WIN_SCORE, type Letter, type RoundKind, type SortRound, type Tell } from '../../shared/sort';
 import { dealSort, finishSort, type Album } from '../album';
 import { Stamp } from '../stamps/Stamp';
 import type { StampNumber } from '../stamps/catalogue';
 import { useToast } from '../Toast';
+
+// What gave a forgery away, said after it's sorted, so players learn what to look for.
+const TELL_HINT: Record<Tell, string> = {
+  palette: 'the colors are wrong',
+  perf: 'the perforations are too big',
+  offcenter: 'the art is printed crooked',
+  mirror: 'the art is printed crooked',
+};
 
 type Props = { album: Album; series: Series[] };
 type Result = { score: number; earned: boolean };
@@ -67,7 +75,7 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
   const letter = round && playing ? round.letters[i] : null;
   const letterSeries = letter ? byId.get(letter.recipeId) : undefined;
   const prev = round && i > 0 && !result ? round.letters[i - 1] : null;
-  const last = round && prev ? { ok: answers[i - 1] === answerFor(round.kind, prev), right: nameOf(round, prev), forged: !!prev.forgery } : null;
+  const last = round && prev ? { ok: answers[i - 1] === answerFor(round.kind, prev), right: nameOf(round, prev), forged: !!prev.forgery, tell: prev.forgery ? TELL_HINT[prev.forgery] : '' } : null;
   const liveScore = round ? answers.filter((a, j) => a === answerFor(round.kind, round.letters[j])).length : 0;
   const lookSeries = round?.kind === 'lookalike' ? byId.get(round.letters[0].recipeId) : undefined;
 
@@ -116,8 +124,8 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
             <p aria-live="polite" className="label" style={{ fontSize: 16, minHeight: 22, color: last ? (last.ok ? 'var(--good)' : 'var(--stamp-red)') : 'var(--ink)' }}>
               {last
                 ? last.ok
-                  ? last.forged ? 'Good eye: that was a forgery. Back it goes.' : `Right: that was ${last.right}.`
-                  : last.forged ? 'That was a forgery! It should have gone back to sender. (−1)' : `Not quite: that one was ${last.right}.`
+                  ? last.forged ? `Good eye: that was a forgery (${last.tell}). Back it goes.` : `Right: that was ${last.right}.`
+                  : last.forged ? `That was a forgery: ${last.tell}. It should have gone back to sender. (−1)` : `Not quite: that one was ${last.right}.`
                 : 'Which cubby does this letter go in? Spot a fake? Return it to sender.'}
             </p>
           </div>
