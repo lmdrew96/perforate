@@ -1,24 +1,24 @@
-// The player's album: packs on hand, stamps owned, and a pack being opened.
-// For now every player is a guest: the album lives in this browser's localStorage, and the
-// very first visit (nothing saved here yet) starts with one free pack. Guests draw on the device.
+// The album at the counter, and who's holding it.
+// - A guest's album lives in this browser's localStorage. The very first visit (nothing saved
+//   here yet) starts with one free pack. Guests draw their packs on the device.
+// - A signed-in player's album lives on the server; packs are drawn and filed there.
 import { useSyncExternalStore } from 'react';
 import { drawPack, parseStampKey, stampKey, type StampRef } from '../shared/draw';
+import type { Album } from '../shared/player';
 
-export interface Album {
-  packs: number;
-  owned: Record<string, number>;     // stampKey -> how many
-  opening: StampRef[] | null;        // drawn but not yet filed; survives a reload
-}
+export type { Album } from '../shared/player';
+
+export interface Account { status: 'checking' | 'guest' | 'player'; username: string | null }
+interface Snapshot { account: Account; album: Album }
 
 const KEY = 'perforate:guest-album';
 const EMPTY: Album = { packs: 0, owned: {}, opening: null };
-// A first visit (no album saved in this browser yet) starts with one free pack.
 const FIRST_VISIT: Album = { packs: 1, owned: {}, opening: null };
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
 // Anything malformed in storage is dropped rather than trusted.
-const read = (): Album => {
+const readGuest = (): Album => {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return FIRST_VISIT;
@@ -37,7 +37,7 @@ const read = (): Album => {
   }
 };
 
-const write = (a: Album): void => {
+const writeGuest = (a: Album): void => {
   try {
     localStorage.setItem(KEY, JSON.stringify(a));
   } catch (err) {
@@ -45,50 +45,95 @@ const write = (a: Album): void => {
   }
 };
 
-let album: Album = read();
+let guest = readGuest();
 // Saving right away marks the free pack as given, so later visits don't get another.
 try {
-  if (!localStorage.getItem(KEY)) write(album);
+  if (!localStorage.getItem(KEY)) writeGuest(guest);
 } catch (err) {
   console.error('This browser blocks storage; the guest album will not be kept', err);
 }
+
+let account: Account = { status: 'checking', username: null };
+let player: Album | null = null;
+let snap: Snapshot = { account, album: guest };
 const listeners = new Set<() => void>();
 
-const save = (next: Album): void => {
-  album = next;
-  write(album);
+const emit = (): void => {
+  snap = { account, album: account.status === 'player' && player ? player : guest };
   listeners.forEach((l) => l());
 };
 
-// Another tab changed the album: pick it up.
+const saveGuest = (next: Album): void => {
+  guest = next;
+  writeGuest(guest);
+  emit();
+};
+
+// Another tab changed the guest album: pick it up.
 window.addEventListener('storage', (e) => {
   if (e.key !== KEY) return;
-  album = read();
-  listeners.forEach((l) => l());
+  guest = readGuest();
+  emit();
 });
 
-export const useAlbum = (): Album =>
-  useSyncExternalStore(
-    (l) => { listeners.add(l); return () => listeners.delete(l); },
-    () => album,
-  );
+type ServerReply = { player: { username: string } | null; album?: Album; error?: string };
 
-export const countOf = (a: Album, s: StampRef): number => a.owned[stampKey(s)] ?? 0;
+const call = async (path: string, body?: unknown): Promise<ServerReply> => {
+  const res = await fetch(path, {
+    method: body === undefined && path === '/api/me' ? 'GET' : 'POST',
+    credentials: 'same-origin',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as ServerReply;
+  if (!res.ok) throw new Error(data.error || `The counter didn't answer (${res.status}).`);
+  return data;
+};
+
+const take = (r: ServerReply): void => {
+  if (r.player && r.album) {
+    account = { status: 'player', username: r.player.username };
+    player = r.album;
+  } else {
+    account = { status: 'guest', username: null };
+    player = null;
+  }
+  emit();
+};
+
+// Who's here? Until the server answers, screens wait rather than flash the guest album.
+call('/api/me').then(take, (err: unknown) => {
+  console.error('Could not check the sign-in; carrying on as a guest', err);
+  account = { status: 'guest', username: null };
+  emit();
+});
+
+const subscribe = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
+const useSnapshot = (): Snapshot => useSyncExternalStore(subscribe, () => snap);
+
+export const useAlbum = (): Album => useSnapshot().album;
+export const useAccount = (): Account => useSnapshot().account;
 
 /** Uses a pack on hand and draws its stamps. They join the album when filed. */
-export const openPack = (recipeIds: string[]): void => {
-  if (album.opening) return; // finish the pack you're holding first
-  if (album.packs < 1) throw new Error('No packs on hand');
-  save({ ...album, packs: album.packs - 1, opening: drawPack(recipeIds) });
+export const openPack = async (recipeIds: string[]): Promise<void> => {
+  if (account.status === 'player') return take(await call('/api/packs/open', {}));
+  if (guest.opening) return; // finish the pack you're holding first
+  if (guest.packs < 1) throw new Error('No packs on hand.');
+  saveGuest({ ...guest, packs: guest.packs - 1, opening: drawPack(recipeIds) });
 };
 
 /** Files the opened pack into the album; repeats raise the count. */
-export const filePack = (): void => {
-  if (!album.opening) return;
-  const owned = { ...album.owned };
-  for (const s of album.opening) owned[stampKey(s)] = (owned[stampKey(s)] ?? 0) + 1;
-  save({ ...album, owned, opening: null });
+export const filePack = async (): Promise<void> => {
+  if (account.status === 'player') return take(await call('/api/packs/file', {}));
+  if (!guest.opening) return;
+  const owned = { ...guest.owned };
+  for (const s of guest.opening) owned[stampKey(s)] = (owned[stampKey(s)] ?? 0) + 1;
+  saveGuest({ ...guest, owned, opening: null });
 };
+
+export const signUp = async (username: string, password: string): Promise<void> => take(await call('/api/signup', { username, password }));
+export const signIn = async (username: string, password: string): Promise<void> => take(await call('/api/signin', { username, password }));
+export const signOut = async (): Promise<void> => take(await call('/api/signout', {}));
 
 /** How many of a series' six numbers (not the misprint) the album holds. */
 export const numbersOwned = (a: Album, recipeId: string): number =>

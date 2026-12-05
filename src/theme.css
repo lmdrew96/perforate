@@ -396,6 +396,25 @@ a:hover { color: var(--stamp-red); }
   .select { font-size: 16px; }
 }
 
+/* Account dialog */
+.account-dialog {
+  border: none;
+  padding: 0;
+  background: transparent;
+  width: min(450px, calc(100vw - 32px));
+  max-height: 92vh;
+  color: var(--ink);
+}
+.account-dialog::backdrop { background: rgba(30, 26, 22, 0.58); }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.link-button {
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  padding: 10px 0;
+  min-height: 44px;
+}
+
 /* Text fields stay 16px+ on touch screens so iPhone Safari doesn't zoom on focus. */
 input {
   background: var(--panel);

@@ -1,4 +1,6 @@
 // Perforate's server: a small JSON API under /api. Everything else is static files.
+import { filePack, openPack, readAlbum } from './album';
+import { AuthError, clearCookie, createSession, currentPlayer, sessionCookie, signIn, signOut, signUp, type Player } from './auth';
 import { listSeries } from './loomseed';
 
 interface Env {
@@ -7,14 +9,83 @@ interface Env {
   LOOMSEED: D1Database;
 }
 
-const json = (data: unknown, status = 200, cache = 'no-store'): Response =>
-  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': cache } });
+const MAX_BODY = 20_000;
 
-const api = async (req: Request, env: Env, path: string): Promise<Response> => {
-  if (path === '/api/series' && req.method === 'GET') {
+const json = (data: unknown, status = 200, headers: Record<string, string> = {}): Response =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
+  });
+
+const readJson = async (req: Request): Promise<Record<string, unknown>> => {
+  if (!(req.headers.get('Content-Type') || '').includes('application/json')) throw new AuthError('Send JSON.', 415);
+  const text = await req.text();
+  if (text.length > MAX_BODY) throw new AuthError('That request was too big.', 413);
+  try {
+    const v = JSON.parse(text);
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+  } catch { /* fall through */ }
+  throw new AuthError("That request didn't look right.", 400);
+};
+
+// Writes must come from Perforate's own pages, so another site can't post on a player's behalf.
+const sameOrigin = (req: Request, url: URL): boolean => {
+  const origin = req.headers.get('Origin');
+  return !origin || origin === url.origin;
+};
+
+const signedIn = async (req: Request, env: Env, player: Player, status = 200): Promise<Response> =>
+  json({ player: { username: player.username }, album: await readAlbum(env.DB, player.id) }, status);
+
+const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
+  const path = url.pathname, method = req.method;
+
+  if (path === '/api/series' && method === 'GET') {
     // Short cache: a recipe saved in LoomSeed shows up as a series within a minute.
-    return json({ series: await listSeries(env.LOOMSEED) }, 200, 'public, max-age=60');
+    return json({ series: await listSeries(env.LOOMSEED) }, 200, { 'Cache-Control': 'public, max-age=60' });
   }
+
+  if (method === 'POST' && !sameOrigin(req, url)) return json({ error: 'Not allowed from another site.' }, 403);
+
+  if (path === '/api/me' && method === 'GET') {
+    const player = await currentPlayer(req, env.DB);
+    return player ? signedIn(req, env, player) : json({ player: null });
+  }
+  if (path === '/api/signup' && method === 'POST') {
+    const player = await signUp(env.DB, await readJson(req));
+    const token = await createSession(env.DB, player.id);
+    const res = await signedIn(req, env, player, 201);
+    res.headers.append('Set-Cookie', sessionCookie(token));
+    return res;
+  }
+  if (path === '/api/signin' && method === 'POST') {
+    const player = await signIn(req, env.DB, await readJson(req));
+    const token = await createSession(env.DB, player.id);
+    const res = await signedIn(req, env, player);
+    res.headers.append('Set-Cookie', sessionCookie(token));
+    return res;
+  }
+  if (path === '/api/signout' && method === 'POST') {
+    await signOut(req, env.DB);
+    return json({ player: null }, 200, { 'Set-Cookie': clearCookie() });
+  }
+
+  // Everything below is the signed-in player's own album.
+  const player = await currentPlayer(req, env.DB);
+  if (!player) return json({ error: 'Sign in first.' }, 401);
+
+  if (path === '/api/packs/open' && method === 'POST') {
+    const ids = (await listSeries(env.LOOMSEED)).map((s) => s.id);
+    if (ids.length === 0) return json({ error: 'There are no stamp series yet.' }, 409);
+    if (await openPack(env.DB, player.id, ids)) return signedIn(req, env, player);
+    const album = await readAlbum(env.DB, player.id);
+    return json({ error: album.opening ? 'Finish the pack you’re holding first.' : 'No packs on hand.' }, 409);
+  }
+  if (path === '/api/packs/file' && method === 'POST') {
+    await filePack(env.DB, player.id);
+    return signedIn(req, env, player);
+  }
+
   return json({ error: 'Not found' }, 404);
 };
 
@@ -23,8 +94,9 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
-      return await api(req, env, url.pathname);
+      return await api(req, env, url);
     } catch (err) {
+      if (err instanceof AuthError) return json({ error: err.message }, err.status);
       console.error('API error', url.pathname, err);
       return json({ error: 'Something went wrong at the counter. Try again in a moment.' }, 500);
     }

@@ -30,10 +30,18 @@ export const PackOpening = ({ album, pack, series, onFiled }: Props): React.JSX.
   const tags = tagsFor(album, pack);
   const allShown = shown.every(Boolean);
 
-  const file = (): void => {
-    filePack();
-    toast('Filed in your album');
-    onFiled();
+  const [filing, setFiling] = useState(false);
+  const file = async (): Promise<void> => {
+    setFiling(true);
+    try {
+      await filePack();
+      toast('Filed in your album');
+      onFiled();
+    } catch (err) {
+      console.error('Could not file the pack', err);
+      toast(err instanceof Error ? err.message : 'Could not file the pack');
+      setFiling(false);
+    }
   };
 
   return (
@@ -80,7 +88,7 @@ export const PackOpening = ({ album, pack, series, onFiled }: Props): React.JSX.
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
             <button type="button" className="btn label" disabled={allShown} onClick={() => setShown(pack.map(() => true))}>Turn them all over</button>
-            <button type="button" className="btn-stamp" disabled={!allShown} onClick={file}>Put them in my album</button>
+            <button type="button" className="btn-stamp" disabled={!allShown || filing} onClick={file}>Put them in my album</button>
           </div>
         </>
       )}

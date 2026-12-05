@@ -36,12 +36,11 @@ type ShellProps = {
   tab: Tab;
   onTab: (t: Tab) => void;
   packs: number;
-  username: string | null;
-  account?: ReactNode;
+  account: ReactNode;   // Guest / Sign up, or the signed-in name
   children: ReactNode;
 };
 
-export const Shell = ({ tab, onTab, packs, username, account, children }: ShellProps): React.JSX.Element => (
+export const Shell = ({ tab, onTab, packs, account, children }: ShellProps): React.JSX.Element => (
   <>
     <div className="site-header">
       <header className="shell-header">
@@ -64,7 +63,7 @@ export const Shell = ({ tab, onTab, packs, username, account, children }: ShellP
         </nav>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
           <span className="chip">Packs on hand: <strong>{packs}</strong></span>
-          {username ? <span className="label" style={{ fontSize: 15 }}>Signed in as {username}</span> : account ?? <span className="chip">Guest</span>}
+          {account}
         </div>
       </header>
       <div className="airmail-edge" aria-hidden="true" />

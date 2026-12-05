@@ -1,4 +1,5 @@
 // The counter: home. Packs on hand, Open a pack, ways to earn more, and series progress at a glance.
+import { useState } from 'react';
 import type { Series } from '../../shared/series';
 import { albumStats, numbersOwned, openPack, type Album } from '../album';
 import type { Tab } from '../Shell';
@@ -31,12 +32,16 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
     .filter((p) => p.have > 0)
     .sort((a, b) => b.have - a.have);
 
-  const open = (): void => {
+  const [busy, setBusy] = useState(false);
+  const open = async (): Promise<void> => {
+    setBusy(true);
     try {
-      openPack(series.map((s) => s.id));
+      await openPack(series.map((s) => s.id));
     } catch (err) {
       console.error('Could not open a pack', err);
-      toast('No packs on hand');
+      toast(err instanceof Error ? err.message : 'Could not open a pack');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -57,7 +62,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
             <p className="label-caps">Window 1 · New issues</p>
             <h1 style={{ fontSize: 38 }}>{noPacks ? 'No packs on hand' : `${album.packs} ${album.packs === 1 ? 'pack is' : 'packs are'} waiting`}</h1>
             <p>Every stamp is printed from one of your LoomSeed recipes. Most are fresh printings with a new seed. Now and then you get the original, and very rarely a misprint.</p>
-            <button type="button" className="btn-stamp" style={{ alignSelf: 'flex-start' }} disabled={noPacks || series.length === 0} onClick={open}>
+            <button type="button" className="btn-stamp" style={{ alignSelf: 'flex-start' }} disabled={noPacks || busy || series.length === 0} onClick={open}>
               Open a pack
             </button>
             {noPacks && <p className="label">No packs on hand. Earn one at another window.</p>}

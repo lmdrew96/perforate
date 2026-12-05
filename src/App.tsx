@@ -1,10 +1,13 @@
-import { useAlbum } from './album';
-import { AlbumScreen } from './screens/AlbumScreen';
+import { useState } from 'react';
+import { AccountDialog, type AccountMode } from './AccountDialog';
+import { signOut, useAccount, useAlbum } from './album';
 import { ProofSheet } from './ProofSheet';
+import { AlbumScreen } from './screens/AlbumScreen';
 import { Counter } from './screens/Counter';
 import { PackOpening } from './screens/PackOpening';
 import { useSeries } from './series';
 import { Shell, useTab, type Tab } from './Shell';
+import { useToast } from './Toast';
 
 const TITLES: Record<'trade' | 'sort', [string, string]> = {
   trade: ['Window 2 · Exchange', 'Trade 3 doubles for a pack'],
@@ -12,11 +15,38 @@ const TITLES: Record<'trade' | 'sort', [string, string]> = {
 };
 
 export const App = (): React.JSX.Element => {
+  const toast = useToast();
   const [tab, setTab] = useTab();
   const album = useAlbum();
+  const account = useAccount();
   const { series, loading, error } = useSeries();
+  const [dialog, setDialog] = useState<AccountMode | null>(null);
+
+  const leave = async (): Promise<void> => {
+    try {
+      await signOut();
+      toast('Signed out');
+    } catch (err) {
+      console.error('Sign out failed', err);
+      toast("Couldn't sign out");
+    }
+  };
+
+  const accountControls =
+    account.status === 'checking' ? null : account.status === 'player' ? (
+      <>
+        <span className="label" style={{ fontSize: 15 }}>Signed in as {account.username}</span>
+        <button type="button" className="btn label" onClick={leave}>Sign out</button>
+      </>
+    ) : (
+      <>
+        <button type="button" className="btn label" onClick={() => setDialog('signin')}>Sign in</button>
+        <button type="button" className="tab tab-on" onClick={() => setDialog('signup')}>Guest · Sign up</button>
+      </>
+    );
 
   const screen = (t: Tab): React.JSX.Element => {
+    if (account.status === 'checking') return <p className="label">Opening the counter…</p>;
     if (t === 'proofs') return <ProofSheet />;
     if (t === 'counter') {
       if (album.opening) return <PackOpening album={album} pack={album.opening} series={series} onFiled={() => setTab('album')} />;
@@ -32,9 +62,10 @@ export const App = (): React.JSX.Element => {
   };
 
   return (
-    <Shell tab={tab} onTab={setTab} packs={album.packs} username={null}>
+    <Shell tab={tab} onTab={setTab} packs={album.packs} account={accountControls}>
       {error && <p role="alert" className="card" style={{ padding: 16, marginBottom: 20 }}>{error}</p>}
       {screen(tab)}
+      {dialog && <AccountDialog mode={dialog} onMode={setDialog} onClose={() => setDialog(null)} />}
     </Shell>
   );
 };
