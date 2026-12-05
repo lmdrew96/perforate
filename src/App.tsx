@@ -60,7 +60,7 @@ export const App = (): React.JSX.Element => {
       return <Counter album={album} series={series} onTab={setTab} />;
     }
     if (t === 'album') return <AlbumScreen album={album} series={series} loading={loading} />;
-    if (t === 'sort') return <SortScreen series={series} />;
+    if (t === 'sort') return <SortScreen album={album} series={series} />;
     return <TradeScreen album={album} series={series} />;
   };
 

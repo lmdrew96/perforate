@@ -3,7 +3,7 @@
 // and two open tabs can't spend a pack twice or file it twice.
 import { completedSeries, drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
-import { dealRound, gradeRound, isSortRound, WIN_SCORE, type SortRound } from '../shared/sort';
+import { dealRound, gradeRound, isSortRound, LOOKALIKE_UNLOCK, WIN_SCORE, type RoundKind, type SortRound } from '../shared/sort';
 
 const parseOpening = (raw: string | null): StampRef[] | null => {
   if (!raw) return null;
@@ -18,18 +18,18 @@ const parseOpening = (raw: string | null): StampRef[] | null => {
 
 export const readAlbum = async (db: D1Database, playerId: string): Promise<Album> => {
   const [player, stamps, bonuses] = await db.batch([
-    db.prepare('SELECT packs, opening FROM players WHERE id = ?1').bind(playerId),
+    db.prepare('SELECT packs, opening, rounds_won, lookalikes_unlocked FROM players WHERE id = ?1').bind(playerId),
     db.prepare('SELECT recipe_id, number, count FROM stamps WHERE player_id = ?1 AND count > 0').bind(playerId),
     db.prepare('SELECT recipe_id FROM bonuses WHERE player_id = ?1').bind(playerId),
   ]);
-  const p = (player.results as { packs: number; opening: string | null }[])[0];
+  const p = (player.results as { packs: number; opening: string | null; rounds_won: number; lookalikes_unlocked: number }[])[0];
   if (!p) throw new Error('Player not found');
   const owned: Record<string, number> = {};
   for (const s of stamps.results as { recipe_id: string; number: number; count: number }[]) {
     owned[stampKey({ recipeId: s.recipe_id, number: s.number })] = s.count;
   }
   const claimed = (bonuses.results as { recipe_id: string }[]).map((b) => b.recipe_id);
-  return { packs: p.packs, owned, opening: parseOpening(p.opening), claimed };
+  return { packs: p.packs, owned, opening: parseOpening(p.opening), claimed, roundsWon: p.rounds_won, lookalikes: p.lookalikes_unlocked === 1 };
 };
 
 /** Spends a pack and draws it. False when there's no pack on hand or one is already open. */
@@ -76,11 +76,12 @@ export const filePack = async (db: D1Database, playerId: string): Promise<string
 // nonsense out. Players don't trade with each other, so an inflated album only affects its owner.
 const MAX_GUEST_PACKS = 50;
 const MAX_GUEST_COUNT = 99;
+const MAX_GUEST_ROUNDS = 10_000;
 
 /** Moves a guest's album into a brand-new account. Anything malformed or unknown is dropped. */
 export const importGuestAlbum = async (db: D1Database, playerId: string, raw: unknown, recipeIds: string[]): Promise<void> => {
   if (!raw || typeof raw !== 'object') return;
-  const g = raw as { packs?: unknown; owned?: unknown; opening?: unknown };
+  const g = raw as { packs?: unknown; owned?: unknown; opening?: unknown; roundsWon?: unknown; lookalikes?: unknown };
   const known = new Set(recipeIds);
   const owned = new Map<string, number>();
   const add = (key: string, n: number): void => {
@@ -92,8 +93,12 @@ export const importGuestAlbum = async (db: D1Database, playerId: string, raw: un
   // A pack the guest drew but hadn't filed comes along as filed.
   if (Array.isArray(g.opening)) for (const s of g.opening.slice(0, 5)) if (s && typeof s.recipeId === 'string') add(stampKey(s), 1);
   const packs = Number.isInteger(g.packs) ? Math.max(0, Math.min(MAX_GUEST_PACKS, g.packs as number)) : 0;
+  const roundsWon = Number.isInteger(g.roundsWon) ? Math.max(0, Math.min(MAX_GUEST_ROUNDS, g.roundsWon as number)) : 0;
+  const lookalikes = g.lookalikes === true || roundsWon >= LOOKALIKE_UNLOCK ? 1 : 0;
 
-  const stmts = [db.prepare('UPDATE players SET packs = ?2 WHERE id = ?1').bind(playerId, packs)];
+  const stmts = [
+    db.prepare('UPDATE players SET packs = ?2, rounds_won = ?3, lookalikes_unlocked = ?4 WHERE id = ?1').bind(playerId, packs, roundsWon, lookalikes),
+  ];
   for (const [key, count] of owned) {
     const ref = parseStampKey(key)!;
     stmts.push(db.prepare('INSERT INTO stamps (player_id, recipe_id, number, count) VALUES (?1, ?2, ?3, ?4)').bind(playerId, ref.recipeId, ref.number, count));
@@ -105,9 +110,10 @@ export const importGuestAlbum = async (db: D1Database, playerId: string, raw: un
   await db.batch(stmts);
 };
 
-/** Deals a new Sort the mail round, replacing any unfinished one. */
-export const dealSort = async (db: D1Database, playerId: string, recipeIds: string[]): Promise<SortRound> => {
-  const round = dealRound(recipeIds);
+/** Deals a new Sort the mail round, replacing any unfinished one. Null if lookalikes aren't unlocked yet. */
+export const dealSort = async (db: D1Database, playerId: string, recipeIds: string[], kind: RoundKind): Promise<SortRound | null> => {
+  if (kind === 'lookalike' && !(await readAlbum(db, playerId)).lookalikes) return null;
+  const round = dealRound(recipeIds, kind);
   await db.prepare('UPDATE players SET sort_round = ?2 WHERE id = ?1').bind(playerId, JSON.stringify(round)).run();
   return round;
 };
@@ -126,9 +132,10 @@ export const finishSort = async (db: D1Database, playerId: string, answers: unkn
   const earned = score >= WIN_SCORE;
   const res = await db
     .prepare(`UPDATE players SET sort_round = NULL,
-      packs = packs + ?3, rounds_won = rounds_won + ?3
+      packs = packs + ?3, rounds_won = rounds_won + ?3,
+      lookalikes_unlocked = CASE WHEN rounds_won + ?3 >= ?4 THEN 1 ELSE lookalikes_unlocked END
       WHERE id = ?1 AND sort_round = ?2`)
-    .bind(playerId, row.sort_round, earned ? 1 : 0)
+    .bind(playerId, row.sort_round, earned ? 1 : 0, LOOKALIKE_UNLOCK)
     .run();
   return res.meta.changes === 1 ? { score, earned } : null;
 };

@@ -1,30 +1,38 @@
-// Sort the mail: eight letters, a wall of cubbies, one per series. Drop each letter in the cubby
-// for its stamp's series. Sort 6 of 8 right and the postmaster pays a pack.
+// Sort the mail: eight letters and a wall of cubbies. Drop each letter in its cubby; sort 6 of 8
+// right and the postmaster pays a pack. Series rounds have a cubby per series; once 3 rounds are won,
+// lookalike rounds have a cubby per number of one series, so the art itself is the puzzle.
 import { useState } from 'react';
+import { parseStampKey, type StampRef } from '../../shared/draw';
 import { KIND, type Series } from '../../shared/series';
-import { LETTERS, WIN_SCORE, type SortRound } from '../../shared/sort';
-import { dealSort, finishSort } from '../album';
+import { answerFor, LETTERS, LOOKALIKE_UNLOCK, WIN_SCORE, type RoundKind, type SortRound } from '../../shared/sort';
+import { dealSort, finishSort, type Album } from '../album';
 import { Stamp } from '../stamps/Stamp';
 import type { StampNumber } from '../stamps/catalogue';
 import { useToast } from '../Toast';
 
-type Props = { series: Series[] };
+type Props = { album: Album; series: Series[] };
 type Result = { score: number; earned: boolean };
 
 const today = (): string => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).toUpperCase();
 
-export const SortScreen = ({ series }: Props): React.JSX.Element => {
+export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
   const toast = useToast();
+  const [kind, setKind] = useState<RoundKind>(album.lookalikes ? 'lookalike' : 'series');
   const [round, setRound] = useState<SortRound | null>(null);
   const [answers, setAnswers] = useState<string[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const byId = new Map(series.map((s) => [s.id, s]));
+  const chosen: RoundKind = album.lookalikes ? kind : 'series';
+
+  // What a cubby or answer is called: the series name, or "No. n" in a lookalike round.
+  const nameOf = (r: SortRound, letter: StampRef): string =>
+    r.kind === 'series' ? byId.get(letter.recipeId)?.name ?? 'a retired series' : `No. ${letter.number}`;
 
   const start = async (): Promise<void> => {
     setBusy(true);
     try {
-      setRound(await dealSort(series.map((s) => s.id)));
+      setRound(await dealSort(series.map((s) => s.id), chosen));
       setAnswers([]);
       setResult(null);
     } catch (err) {
@@ -35,16 +43,17 @@ export const SortScreen = ({ series }: Props): React.JSX.Element => {
     }
   };
 
-  const pick = async (recipeId: string): Promise<void> => {
+  const pick = async (cubby: string): Promise<void> => {
     if (!round || busy) return;
-    const next = [...answers, recipeId];
+    const next = [...answers, cubby];
     setAnswers(next);
     if (next.length < LETTERS) return;
     setBusy(true);
     try {
+      const wasLocked = !album.lookalikes;
       const r = await finishSort(next);
       setResult(r);
-      if (r.earned) toast('Pack earned');
+      if (r.earned) toast(wasLocked && album.roundsWon + 1 >= LOOKALIKE_UNLOCK ? 'Pack earned · Lookalikes unlocked' : 'Pack earned');
     } catch (err) {
       console.error('Could not grade the round', err);
       toast(err instanceof Error ? err.message : 'Could not grade the round');
@@ -57,8 +66,10 @@ export const SortScreen = ({ series }: Props): React.JSX.Element => {
   const i = answers.length;
   const letter = round && playing ? round.letters[i] : null;
   const letterSeries = letter ? byId.get(letter.recipeId) : undefined;
-  const last = round && i > 0 && !result ? { ok: answers[i - 1] === round.letters[i - 1].recipeId, right: byId.get(round.letters[i - 1].recipeId) } : null;
-  const liveScore = round ? answers.filter((a, j) => a === round.letters[j].recipeId).length : 0;
+  const prev = round && i > 0 && !result ? round.letters[i - 1] : null;
+  const last = round && prev ? { ok: answers[i - 1] === answerFor(round.kind, prev), right: nameOf(round, prev) } : null;
+  const liveScore = round ? answers.filter((a, j) => a === answerFor(round.kind, round.letters[j])).length : 0;
+  const lookSeries = round?.kind === 'lookalike' ? byId.get(round.letters[0].recipeId) : undefined;
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -66,14 +77,29 @@ export const SortScreen = ({ series }: Props): React.JSX.Element => {
         <p className="label-caps" style={{ marginBottom: 6 }}>Window 3 · Sorting room</p>
         <h1 style={{ fontSize: 36 }}>Sort the mail</h1>
         <p style={{ marginTop: 8, maxWidth: 640 }}>
-          Each letter carries a stamp. Drop it in the cubby for its series. Sort {WIN_SCORE} of {LETTERS} right and the postmaster pays you a pack.
+          {round?.kind === 'lookalike'
+            ? `Every letter carries a ${lookSeries?.name ?? ''} stamp. Drop each one in the cubby for its exact number.`
+            : 'Each letter carries a stamp. Drop it in the cubby for its series.'}{' '}
+          Sort {WIN_SCORE} of {LETTERS} right and the postmaster pays you a pack.
         </p>
       </div>
 
-      {!round && (
-        <button type="button" className="btn-stamp" style={{ alignSelf: 'flex-start' }} disabled={busy || series.length < 2} onClick={start}>
-          Open the mail sack
-        </button>
+      {(!round || result) && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {album.lookalikes ? (
+            <div role="group" aria-label="Kind of round" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" className={'tab' + (chosen === 'series' ? ' tab-on' : '')} aria-pressed={chosen === 'series'} onClick={() => setKind('series')}>Series</button>
+              <button type="button" className={'tab' + (chosen === 'lookalike' ? ' tab-on' : '')} aria-pressed={chosen === 'lookalike'} onClick={() => setKind('lookalike')}>Lookalikes</button>
+            </div>
+          ) : (
+            <p className="label">Lookalike rounds unlock after {LOOKALIKE_UNLOCK} won rounds · {album.roundsWon} of {LOOKALIKE_UNLOCK} won</p>
+          )}
+          {!round && (
+            <button type="button" className="btn-stamp" style={{ alignSelf: 'flex-start' }} disabled={busy || series.length < 2} onClick={start}>
+              Open the mail sack
+            </button>
+          )}
+        </div>
       )}
 
       {playing && letterSeries && letter && (
@@ -88,18 +114,19 @@ export const SortScreen = ({ series }: Props): React.JSX.Element => {
               </div>
             </div>
             <p aria-live="polite" className="label" style={{ fontSize: 16, minHeight: 22, color: last ? (last.ok ? 'var(--good)' : 'var(--stamp-red)') : 'var(--ink)' }}>
-              {last ? (last.ok ? `Right: that was ${last.right?.name}.` : `Not quite: that one was ${last.right?.name}.`) : 'Which cubby does this letter go in?'}
+              {last ? (last.ok ? `Right: that was ${last.right}.` : `Not quite: that one was ${last.right}.`) : 'Which cubby does this letter go in?'}
             </p>
           </div>
           <div className="cubby-wall" role="group" aria-label="Cubbies">
-            {round.cubbies.map((id) => {
-              const s = byId.get(id);
-              if (!s) return null;
+            {round.cubbies.map((cubby) => {
+              const ref = round.kind === 'series' ? { recipeId: cubby, number: 1 } : parseStampKey(cubby);
+              const s = ref ? byId.get(ref.recipeId) : undefined;
+              if (!ref || !s) return null;
               return (
-                <button key={id} type="button" className="cubby" disabled={busy} onClick={() => pick(id)}>
-                  <Stamp series={s} number={1} width={96} caption={false} label="" />
-                  <span className="ink" style={{ fontSize: 16 }}>{s.name}</span>
-                  <span className="label" style={{ fontSize: 12 }}>{KIND[s.board]}</span>
+                <button key={cubby} type="button" className="cubby" disabled={busy} onClick={() => pick(cubby)}>
+                  <Stamp series={s} number={ref.number as StampNumber} width={96} caption={false} label="" />
+                  <span className="ink" style={{ fontSize: 16 }}>{round.kind === 'series' ? s.name : `No. ${ref.number}`}</span>
+                  {round.kind === 'series' && <span className="label" style={{ fontSize: 12 }}>{KIND[s.board]}</span>}
                 </button>
               );
             })}

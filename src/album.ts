@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { completedSeries, drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
-import { dealRound, gradeRound, WIN_SCORE, type SortRound } from '../shared/sort';
+import { dealRound, gradeRound, LOOKALIKE_UNLOCK, WIN_SCORE, type RoundKind, type SortRound } from '../shared/sort';
 
 export type { Album } from '../shared/player';
 
@@ -13,8 +13,8 @@ export interface Account { status: 'checking' | 'guest' | 'player'; username: st
 interface Snapshot { account: Account; album: Album }
 
 const KEY = 'perforate:guest-album';
-const EMPTY: Album = { packs: 0, owned: {}, opening: null, claimed: [] };
-const FIRST_VISIT: Album = { packs: 1, owned: {}, opening: null, claimed: [] };
+const EMPTY: Album = { packs: 0, owned: {}, opening: null, claimed: [], roundsWon: 0, lookalikes: false };
+const FIRST_VISIT: Album = { ...EMPTY, packs: 1 };
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
@@ -32,7 +32,11 @@ const readGuest = (): Album => {
         .filter((s): s is StampRef => !!s)
       : null;
     const claimed = Array.isArray(v.claimed) ? v.claimed.filter((c): c is string => typeof c === 'string') : [];
-    return { packs: isCount(v.packs) ? v.packs : 0, owned, opening: opening && opening.length ? opening : null, claimed };
+    const roundsWon = isCount(v.roundsWon) ? v.roundsWon : 0;
+    return {
+      packs: isCount(v.packs) ? v.packs : 0, owned, opening: opening && opening.length ? opening : null, claimed,
+      roundsWon, lookalikes: v.lookalikes === true || roundsWon >= LOOKALIKE_UNLOCK,
+    };
   } catch (err) {
     console.error('Could not read the guest album; starting fresh', err);
     return EMPTY;
@@ -183,13 +187,14 @@ export const tradeIn = async (picks: string[]): Promise<void> => {
 let guestRound: SortRound | null = null;
 
 /** Deals a Sort the mail round: the server deals for players, the device for guests. */
-export const dealSort = async (recipeIds: string[]): Promise<SortRound> => {
+export const dealSort = async (recipeIds: string[], kind: RoundKind): Promise<SortRound> => {
   if (account.status === 'player') {
-    const r = await call('/api/sort/deal', {});
+    const r = await call('/api/sort/deal', { kind });
     if (!r.round) throw new Error("The postmaster didn't hand over a sack.");
     return r.round;
   }
-  guestRound = dealRound(recipeIds);
+  if (kind === 'lookalike' && !guest.lookalikes) throw new Error(`Win ${LOOKALIKE_UNLOCK} rounds to unlock lookalikes.`);
+  guestRound = dealRound(recipeIds, kind);
   return guestRound;
 };
 
@@ -204,7 +209,10 @@ export const finishSort = async (answers: string[]): Promise<{ score: number; ea
   const score = gradeRound(guestRound, answers);
   guestRound = null;
   const earned = score >= WIN_SCORE;
-  if (earned) saveGuest({ ...guest, packs: guest.packs + 1 });
+  if (earned) {
+    const roundsWon = guest.roundsWon + 1;
+    saveGuest({ ...guest, packs: guest.packs + 1, roundsWon, lookalikes: guest.lookalikes || roundsWon >= LOOKALIKE_UNLOCK });
+  }
   return { score, earned };
 };
 

@@ -96,7 +96,10 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
   if (path === '/api/sort/deal' && method === 'POST') {
     const ids = (await listSeries(env.LOOMSEED)).map((s) => s.id);
     if (ids.length < 2) return json({ error: 'There aren’t enough stamp series to sort yet.' }, 409);
-    return json({ round: await dealSort(env.DB, player.id, ids) });
+    const kind = (await readJson(req)).kind === 'lookalike' ? 'lookalike' : 'series';
+    const round = await dealSort(env.DB, player.id, ids, kind);
+    if (!round) return json({ error: 'Win 3 rounds to unlock lookalikes.' }, 403);
+    return json({ round });
   }
   if (path === '/api/sort/finish' && method === 'POST') {
     const result = await finishSort(env.DB, player.id, (await readJson(req)).answers);
