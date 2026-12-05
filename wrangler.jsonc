@@ -16,6 +16,14 @@
       // Placeholder until `npx wrangler d1 create perforate` is run; paste the id it prints.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
+    },
+    {
+      // LoomSeed's saved recipes. Read-only by convention: only worker/loomseed.ts touches it, with SELECTs.
+      // remote: local dev reads the real LoomSeed database too, so new recipes show up while developing.
+      "binding": "LOOMSEED",
+      "database_name": "loomseed",
+      "database_id": "e5e28a9c-3be1-4166-95cc-d90bc3fb13fc",
+      "remote": true
     }
   ],
   "observability": { "enabled": true }
