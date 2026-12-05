@@ -351,18 +351,37 @@ a:hover { color: var(--stamp-red); }
 .counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 .pack-hero { position: relative; width: 220px; height: 190px; flex: none; }
 .pack-hero-sleeve {
+  /* An airmail envelope seen from the back: white paper with a striped border, opened at the top. */
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 108px;
-  background: rgba(234, 243, 251, 0.64);
-  border: 1.5px solid rgba(30, 26, 22, 0.55);
-  border-radius: 14px;
+  height: 112px;
+  border: 6px solid transparent;
+  border-radius: 8px;
+  background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--airmail-stripe) border-box;
+  box-shadow: var(--shadow-soft);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
+  overflow: hidden;
+}
+/* The folds: two side flaps and a bottom flap meeting a little below the middle. */
+.pack-hero-sleeve::before,
+.pack-hero-sleeve::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0 L50 38 L100 0 M0 100 L50 38 L100 100' fill='none' stroke='%23C3D7EA' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.pack-hero-sleeve > * { position: relative; z-index: 1; }
+/* The open flap, folded up behind the stamps. */
+.pack-hero-flap {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 104px;
+  height: 62px;
+  background: var(--paper);
+  clip-path: polygon(0 100%, 50% 0, 100% 100%);
 }
 .meter {
   height: 10px;

@@ -51,6 +51,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
       <section style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
         <div className="card" style={{ padding: 28, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28 }}>
           <div className="pack-hero" aria-hidden="true">
+            <div className="pack-hero-flap" />
             {featured && (
               <>
                 <div style={{ position: 'absolute', left: 8, top: 0, transform: 'rotate(-9deg)' }}><Stamp series={featured} number={2} width={120} caption={false} /></div>
