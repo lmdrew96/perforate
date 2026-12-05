@@ -2,7 +2,7 @@
 // straight on the paper, and a one-line caption under it. The paper is sized to a whole number
 // of perforation pitches in both directions, so every hole lands centred on an edge.
 // The original gets an ORIGINAL rubber stamp; the misprint is on lavender paper with a MISPRINT mark.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Series } from '../../shared/series';
 import type { Tell } from '../../shared/sort';
 import { MISPRINT, printJob, stampLabel, type StampNumber } from './catalogue';
@@ -15,7 +15,8 @@ type StampProps = {
   caption?: boolean;       // name and number under the art
   label?: string;          // what screen readers hear; defaults to the stamp's name and number
   forgery?: Tell;          // a Sort the mail fake: shifted palette, mirrored art or wrong perforations
-  enlarge?: boolean;       // clicking opens the stamp enlarged on a perforated sheet
+  enlarge?: boolean;       // clicking opens the stamp enlarged over a dimmed screen
+  fullName?: boolean;      // wrap a long name onto more lines instead of cutting it off
 };
 
 // Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set wrong.
@@ -25,7 +26,27 @@ const CAPTION_GAP = 5;
 
 const snap = (n: number, pitch: number, up = false): number => Math.max(4, up ? Math.ceil(n / pitch) : Math.round(n / pitch)) * pitch;
 
-export const Stamp = ({ series, number, width = 160, caption = true, label, forgery, enlarge = false }: StampProps): React.JSX.Element => {
+// How many lines a caption name needs at a given width, measured the way the caption draws it
+// (uppercase label font, 0.04em letter spacing), wrapping between words like the browser does.
+let measurer: CanvasRenderingContext2D | null = null;
+const textWidth = (text: string, fontSize: number): number => {
+  measurer ??= document.createElement('canvas').getContext('2d');
+  if (!measurer) return text.length * fontSize * 0.64;
+  measurer.font = `500 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+  return measurer.measureText(text).width + text.length * fontSize * 0.04;
+};
+const nameLines = (name: string, room: number, fontSize: number): number => {
+  let lines = 1;
+  let line = '';
+  for (const word of name.toUpperCase().split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && textWidth(next, fontSize) > room) { lines += 1; line = word; } else line = next;
+  }
+  return lines;
+};
+const NAME_LINE_HEIGHT = 1.15;
+
+export const Stamp = ({ series, number, width = 160, caption = true, label, forgery, enlarge = false, fullName = false }: StampProps): React.JSX.Element => {
   const job = printJob(series, number, forgery);
   const [art, setArt] = useState<{ key: string; url: string } | { key: string; error: true } | null>(null);
   const ref = useRef<HTMLElement>(null);
@@ -69,7 +90,10 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
   const artW = paperW - pad * 2;
   const artH = Math.round((artW * job.H) / job.W);
   const fontSize = small ? 9 : 11;
-  const paperH = snap(pad + artH + (caption ? CAPTION_GAP + fontSize : 0) + pad * 0.75, perf.pitch, true);
+  const noText = misprint ? 'Misprint' : `No. ${number}`;
+  const lines = caption && fullName ? nameLines(series.name, artW - textWidth(noText.toUpperCase(), fontSize) - 6, fontSize) : 1;
+  const captionH = lines > 1 ? Math.ceil(lines * fontSize * NAME_LINE_HEIGHT) : fontSize;
+  const paperH = snap(pad + artH + (caption ? CAPTION_GAP + captionH : 0) + pad * 0.75, perf.pitch, true);
 
   const paperStyle = {
     width: paperW,
@@ -88,9 +112,9 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
           {current && 'error' in current && <span className="stamp-fault label">Couldn't print</span>}
         </div>
         {caption && (
-          <figcaption className="stamp-caption" style={{ fontSize, marginTop: CAPTION_GAP }}>
+          <figcaption className={'stamp-caption' + (lines > 1 ? ' stamp-caption-full' : '')} style={{ fontSize, marginTop: CAPTION_GAP }}>
             <span className="stamp-name">{series.name}</span>
-            <span className="stamp-no">{misprint ? 'Misprint' : `No. ${number}`}</span>
+            <span className="stamp-no">{noText}</span>
           </figcaption>
         )}
       </div>
@@ -101,21 +125,19 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
   );
 };
 
-// The enlargement: the stamp on a souvenir sheet, a bigger piece of perforated paper that is the
-// modal itself. The stamp is drawn at its usual size and zoomed whole, so its perforations,
-// caption and marks grow with it. The sheet is sized to whole pitches, like a stamp's paper.
+// The enlargement: just the stamp, zoomed whole over a dimmed screen, with an x off its top-right
+// corner. It's drawn at its usual size and zoomed, so its perforations, caption and marks grow with it.
+// The name wraps instead of being cut off, since there's room to read it here.
 const BASE_W = 160;
-const SHEET_PAD = 32;
+const CLOSE_ROOM = 28; // space kept around the stamp for the x that sits off its corner
 
 const EnlargedStamp = ({ series, number, onClose }: { series: Series; number: StampNumber; onClose: () => void }): React.JSX.Element => {
   const dialog = useRef<HTMLDialogElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
-  const [sheet, setSheet] = useState<{ w: number; h: number } | null>(null);
   const job = printJob(series, number);
 
-  // As big as the window allows, up to 3.5×, leaving room for the sheet margin and Close.
-  const fitW = (window.innerWidth - 32 - SHEET_PAD * 2) / BASE_W;
-  const fitH = (window.innerHeight - 32 - SHEET_PAD * 2 - 64) / (BASE_W * (job.H / job.W) + 40);
+  // As big as the window allows, up to 3.5×, leaving a margin and room for the x.
+  const fitW = (window.innerWidth - 32 - CLOSE_ROOM * 2) / BASE_W;
+  const fitH = (window.innerHeight - 32 - CLOSE_ROOM * 2) / (BASE_W * (job.H / job.W) + 48);
   const zoom = Math.max(1, Math.min(3.5, fitW, fitH));
 
   useEffect(() => {
@@ -123,38 +145,14 @@ const EnlargedStamp = ({ series, number, onClose }: { series: Series; number: St
     if (d && !d.open) d.showModal();
   }, []);
 
-  // Measure what's on the sheet, then cut the paper to whole pitches around it.
-  useLayoutEffect(() => {
-    const el = inner.current;
-    if (!el) return;
-    const fit = (): void => {
-      const r = el.getBoundingClientRect();
-      setSheet({ w: snap(r.width + SHEET_PAD * 2, PERF.pitch, true), h: snap(r.height + SHEET_PAD * 2, PERF.pitch, true) });
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const sheetStyle = {
-    width: sheet?.w,
-    height: sheet?.h,
-    visibility: sheet ? undefined : 'hidden',
-    '--perf-pitch': `${PERF.pitch}px`,
-    '--perf-hole': `${PERF.hole}px`,
-  } as CSSProperties;
-
   return (
     <dialog ref={dialog} className="stamp-dialog" aria-label={stampLabel(series, number)} onClose={onClose}
       onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
-      <div className="stamp-sheet" style={sheetStyle}>
-        <div ref={inner} className="stamp-sheet-inner">
-          <div style={{ zoom }}>
-            <Stamp series={series} number={number} width={BASE_W} />
-          </div>
-          <button type="button" className="btn label" autoFocus onClick={() => dialog.current?.close()}>Close</button>
+      <div className="stamp-big">
+        <div style={{ zoom }}>
+          <Stamp series={series} number={number} width={BASE_W} fullName />
         </div>
+        <button type="button" className="stamp-close" aria-label="Close" autoFocus onClick={() => dialog.current?.close()}>×</button>
       </div>
     </dialog>
   );
