@@ -2,6 +2,7 @@
 // These numbers are the contract that makes stamps identical for everyone:
 // changing an offset reprints every stamp in every album. Don't.
 import type { Series } from '../../shared/series';
+import type { Tell } from '../../shared/sort';
 import { fullParams, type Params } from './techniques';
 
 /** 1 is the original, 2 to 6 the printings, 0 the misprint. */
@@ -31,17 +32,19 @@ export interface PrintJob {
 }
 
 // LoomSeed grows every recipe 3:2 at its saved pixel width, so the stamp art does too.
-export const printJob = (s: Series, n: StampNumber): PrintJob => {
+// A palette forgery is printed with the thread colours shifted one place along.
+export const printJob = (s: Series, n: StampNumber, forgery?: Tell): PrintJob => {
   const P = fullParams(s.board, s.params);
   const W = Math.round(P.px);
+  const shifted = forgery === 'palette';
   return {
-    key: s.id + ':' + n,
+    key: s.id + ':' + n + (shifted ? ':palette' : ''),
     board: s.board,
     P,
     W,
     H: Math.round((W * 2) / 3),
     seed: seedFor(s, n),
-    colors: s.colors,
+    colors: shifted ? [...s.colors.slice(1), s.colors[0]] : s.colors,
     dither: !!P.dither,
     misprint: n === MISPRINT,
   };

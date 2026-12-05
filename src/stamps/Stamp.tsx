@@ -2,6 +2,7 @@
 // The original gets an ORIGINAL rubber stamp; the misprint is on lavender paper with a MISPRINT mark.
 import { useEffect, useRef, useState } from 'react';
 import type { Series } from '../../shared/series';
+import type { Tell } from '../../shared/sort';
 import { MISPRINT, printJob, stampLabel, type StampNumber } from './catalogue';
 import { print } from './printer';
 
@@ -11,10 +12,11 @@ type StampProps = {
   width?: number;          // CSS px across the paper
   caption?: boolean;       // name and number under the art
   label?: string;          // what screen readers hear; defaults to the stamp's name and number
+  forgery?: Tell;          // a Sort the mail fake: shifted palette, mirrored art or wrong perforations
 };
 
-export const Stamp = ({ series, number, width = 160, caption = true, label }: StampProps): React.JSX.Element => {
-  const job = printJob(series, number);
+export const Stamp = ({ series, number, width = 160, caption = true, label, forgery }: StampProps): React.JSX.Element => {
+  const job = printJob(series, number, forgery);
   const [art, setArt] = useState<{ key: string; url: string } | { key: string; error: true } | null>(null);
   const ref = useRef<HTMLElement>(null);
   const [near, setNear] = useState(false);
@@ -50,10 +52,10 @@ export const Stamp = ({ series, number, width = 160, caption = true, label }: St
   const small = width < 130;
 
   return (
-    <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} style={{ width }} aria-label={label ?? stampLabel(series, number)}>
+    <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '') + (forgery === 'perf' ? ' stamp-bad-perf' : '')} style={{ width }} aria-label={label ?? stampLabel(series, number)}>
       <div className="stamp-frame">
         <div className="stamp-art" style={{ aspectRatio: `${job.W} / ${job.H}` }}>
-          {current && 'url' in current && <img src={current.url} alt="" />}
+          {current && 'url' in current && <img src={current.url} alt="" style={forgery === 'mirror' ? { transform: 'scaleX(-1)' } : undefined} />}
           {current && 'error' in current && <span className="stamp-fault label">Couldn't print</span>}
         </div>
         {caption && (

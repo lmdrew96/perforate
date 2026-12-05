@@ -495,3 +495,14 @@ input {
 }
 
 .bare-button { background: transparent; border: none; padding: 0; border-radius: 12px; }
+
+/* A forgery's wrong perforations: smaller holes, spaced wider than a real sheet */
+.stamp-bad-perf { --perf-hole: 3px; --perf-pitch: 17px; }
+
+/* Return to sender, on the cubby wall */
+.cubby-return {
+  background: var(--panel);
+  color: var(--stamp-red);
+  border: 3px dashed var(--stamp-red);
+}
+.cubby-return:hover:not(:disabled) { border-color: var(--stamp-red); border-style: solid; }

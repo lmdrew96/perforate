@@ -2,9 +2,9 @@
 // right and the postmaster pays a pack. Series rounds have a cubby per series; once 3 rounds are won,
 // lookalike rounds have a cubby per number of one series, so the art itself is the puzzle.
 import { useState } from 'react';
-import { parseStampKey, type StampRef } from '../../shared/draw';
+import { parseStampKey } from '../../shared/draw';
 import { KIND, type Series } from '../../shared/series';
-import { answerFor, LETTERS, LOOKALIKE_UNLOCK, WIN_SCORE, type RoundKind, type SortRound } from '../../shared/sort';
+import { answerFor, LETTERS, LOOKALIKE_UNLOCK, RETURN_TO_SENDER, WIN_SCORE, type Letter, type RoundKind, type SortRound } from '../../shared/sort';
 import { dealSort, finishSort, type Album } from '../album';
 import { Stamp } from '../stamps/Stamp';
 import type { StampNumber } from '../stamps/catalogue';
@@ -25,9 +25,9 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
   const byId = new Map(series.map((s) => [s.id, s]));
   const chosen: RoundKind = album.lookalikes ? kind : 'series';
 
-  // What a cubby or answer is called: the series name, or "No. n" in a lookalike round.
-  const nameOf = (r: SortRound, letter: StampRef): string =>
-    r.kind === 'series' ? byId.get(letter.recipeId)?.name ?? 'a retired series' : `No. ${letter.number}`;
+  // What a letter really was: the series name, "No. n" in a lookalike round, or a forgery.
+  const nameOf = (r: SortRound, letter: Letter): string =>
+    letter.forgery ? 'a forgery' : r.kind === 'series' ? byId.get(letter.recipeId)?.name ?? 'a retired series' : `No. ${letter.number}`;
 
   const start = async (): Promise<void> => {
     setBusy(true);
@@ -67,7 +67,7 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
   const letter = round && playing ? round.letters[i] : null;
   const letterSeries = letter ? byId.get(letter.recipeId) : undefined;
   const prev = round && i > 0 && !result ? round.letters[i - 1] : null;
-  const last = round && prev ? { ok: answers[i - 1] === answerFor(round.kind, prev), right: nameOf(round, prev) } : null;
+  const last = round && prev ? { ok: answers[i - 1] === answerFor(round.kind, prev), right: nameOf(round, prev), forged: !!prev.forgery } : null;
   const liveScore = round ? answers.filter((a, j) => a === answerFor(round.kind, round.letters[j])).length : 0;
   const lookSeries = round?.kind === 'lookalike' ? byId.get(round.letters[0].recipeId) : undefined;
 
@@ -80,7 +80,7 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
           {round?.kind === 'lookalike'
             ? `Every letter carries a ${lookSeries?.name ?? ''} stamp. Drop each one in the cubby for its exact number.`
             : 'Each letter carries a stamp. Drop it in the cubby for its series.'}{' '}
-          Sort {WIN_SCORE} of {LETTERS} right and the postmaster pays you a pack.
+          Watch for forgeries: send them back, because sorting a fake costs a point. Sort {WIN_SCORE} of {LETTERS} right and the postmaster pays you a pack.
         </p>
       </div>
 
@@ -109,12 +109,16 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
             <div className="panel letter">
               <div className="label" style={{ alignSelf: 'flex-end', fontSize: 15, lineHeight: 1.7 }}>To the keeper of<br />the album<br />Counter window 3</div>
               <div style={{ position: 'relative', flex: 'none' }}>
-                <Stamp key={i} series={letterSeries} number={letter.number as StampNumber} width={170} caption={false} label="The stamp on this letter" />
+                <Stamp key={i} series={letterSeries} number={letter.number as StampNumber} forgery={letter.forgery} width={170} caption={false} label="The stamp on this letter" />
                 <div className="postmark" aria-hidden="true"><span>SORTED BY</span><span>{today()}</span></div>
               </div>
             </div>
             <p aria-live="polite" className="label" style={{ fontSize: 16, minHeight: 22, color: last ? (last.ok ? 'var(--good)' : 'var(--stamp-red)') : 'var(--ink)' }}>
-              {last ? (last.ok ? `Right: that was ${last.right}.` : `Not quite: that one was ${last.right}.`) : 'Which cubby does this letter go in?'}
+              {last
+                ? last.ok
+                  ? last.forged ? 'Good eye: that was a forgery. Back it goes.' : `Right: that was ${last.right}.`
+                  : last.forged ? 'That was a forgery! It should have gone back to sender. (−1)' : `Not quite: that one was ${last.right}.`
+                : 'Which cubby does this letter go in? Spot a fake? Return it to sender.'}
             </p>
           </div>
           <div className="cubby-wall" role="group" aria-label="Cubbies">
@@ -130,6 +134,10 @@ export const SortScreen = ({ album, series }: Props): React.JSX.Element => {
                 </button>
               );
             })}
+            <button type="button" className="cubby cubby-return" disabled={busy} onClick={() => pick(RETURN_TO_SENDER)}>
+              <span className="ink" style={{ fontSize: 18 }}>Return to sender</span>
+              <span className="label" style={{ fontSize: 12, color: 'var(--ink)' }}>for forgeries</span>
+            </button>
           </div>
         </div>
       )}
