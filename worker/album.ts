@@ -3,6 +3,7 @@
 // and two open tabs can't spend a pack twice or file it twice.
 import { drawPack, parseStampKey, stampKey, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
+import { dealRound, gradeRound, isSortRound, WIN_SCORE, type SortRound } from '../shared/sort';
 
 const parseOpening = (raw: string | null): StampRef[] | null => {
   if (!raw) return null;
@@ -80,4 +81,32 @@ export const importGuestAlbum = async (db: D1Database, playerId: string, raw: un
     stmts.push(db.prepare('INSERT INTO stamps (player_id, recipe_id, number, count) VALUES (?1, ?2, ?3, ?4)').bind(playerId, ref.recipeId, ref.number, count));
   }
   await db.batch(stmts);
+};
+
+/** Deals a new Sort the mail round, replacing any unfinished one. */
+export const dealSort = async (db: D1Database, playerId: string, recipeIds: string[]): Promise<SortRound> => {
+  const round = dealRound(recipeIds);
+  await db.prepare('UPDATE players SET sort_round = ?2 WHERE id = ?1').bind(playerId, JSON.stringify(round)).run();
+  return round;
+};
+
+/**
+ * Grades the player's round and pays a pack for 6 of 8 or better. Clearing the round only
+ * if it's still the one we read means a round can't be graded (or paid) twice.
+ */
+export const finishSort = async (db: D1Database, playerId: string, answers: unknown): Promise<{ score: number; earned: boolean } | null> => {
+  const row = await db.prepare('SELECT sort_round FROM players WHERE id = ?1').bind(playerId).first<{ sort_round: string | null }>();
+  if (!row?.sort_round) return null;
+  let round: unknown;
+  try { round = JSON.parse(row.sort_round); } catch { round = null; }
+  if (!isSortRound(round)) return null;
+  const score = gradeRound(round, answers);
+  const earned = score >= WIN_SCORE;
+  const res = await db
+    .prepare(`UPDATE players SET sort_round = NULL,
+      packs = packs + ?3, rounds_won = rounds_won + ?3
+      WHERE id = ?1 AND sort_round = ?2`)
+    .bind(playerId, row.sort_round, earned ? 1 : 0)
+    .run();
+  return res.meta.changes === 1 ? { score, earned } : null;
 };

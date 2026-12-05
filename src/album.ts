@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { drawPack, parseStampKey, stampKey, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
+import { dealRound, gradeRound, WIN_SCORE, type SortRound } from '../shared/sort';
 
 export type { Album } from '../shared/player';
 
@@ -76,7 +77,7 @@ window.addEventListener('storage', (e) => {
   emit();
 });
 
-type ServerReply = { player: { username: string } | null; album?: Album; error?: string };
+type ServerReply = { player: { username: string } | null; album?: Album; error?: string; round?: SortRound; score?: number; earned?: boolean };
 
 const call = async (path: string, body?: unknown): Promise<ServerReply> => {
   const res = await fetch(path, {
@@ -154,6 +155,35 @@ export const shouldNudge = (): boolean => {
 };
 export const signIn = async (username: string, password: string): Promise<void> => take(await call('/api/signin', { username, password }));
 export const signOut = async (): Promise<void> => take(await call('/api/signout', {}));
+
+// A guest's sorting round lives only in memory: reloading mid-round just means a new sack.
+let guestRound: SortRound | null = null;
+
+/** Deals a Sort the mail round: the server deals for players, the device for guests. */
+export const dealSort = async (recipeIds: string[]): Promise<SortRound> => {
+  if (account.status === 'player') {
+    const r = await call('/api/sort/deal', {});
+    if (!r.round) throw new Error("The postmaster didn't hand over a sack.");
+    return r.round;
+  }
+  guestRound = dealRound(recipeIds);
+  return guestRound;
+};
+
+/** Grades the round; 6 of 8 or better earns a pack. */
+export const finishSort = async (answers: string[]): Promise<{ score: number; earned: boolean }> => {
+  if (account.status === 'player') {
+    const r = await call('/api/sort/finish', { answers });
+    take(r);
+    return { score: r.score ?? 0, earned: !!r.earned };
+  }
+  if (!guestRound) throw new Error('That round is already finished. Open a new mail sack.');
+  const score = gradeRound(guestRound, answers);
+  guestRound = null;
+  const earned = score >= WIN_SCORE;
+  if (earned) saveGuest({ ...guest, packs: guest.packs + 1 });
+  return { score, earned };
+};
 
 /** How many of a series' six numbers (not the misprint) the album holds. */
 export const numbersOwned = (a: Album, recipeId: string): number =>

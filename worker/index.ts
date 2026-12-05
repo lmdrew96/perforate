@@ -1,5 +1,5 @@
 // Perforate's server: a small JSON API under /api. Everything else is static files.
-import { filePack, importGuestAlbum, openPack, readAlbum } from './album';
+import { dealSort, filePack, finishSort, importGuestAlbum, openPack, readAlbum } from './album';
 import { AuthError, clearCookie, createSession, currentPlayer, sessionCookie, signIn, signOut, signUp, type Player } from './auth';
 import { listSeries } from './loomseed';
 
@@ -87,6 +87,17 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
   if (path === '/api/packs/file' && method === 'POST') {
     await filePack(env.DB, player.id);
     return signedIn(req, env, player);
+  }
+
+  if (path === '/api/sort/deal' && method === 'POST') {
+    const ids = (await listSeries(env.LOOMSEED)).map((s) => s.id);
+    if (ids.length < 2) return json({ error: 'There aren’t enough stamp series to sort yet.' }, 409);
+    return json({ round: await dealSort(env.DB, player.id, ids) });
+  }
+  if (path === '/api/sort/finish' && method === 'POST') {
+    const result = await finishSort(env.DB, player.id, (await readJson(req)).answers);
+    if (!result) return json({ error: 'That round is already finished. Open a new mail sack.' }, 409);
+    return json({ ...result, player: { username: player.username }, album: await readAlbum(env.DB, player.id) });
   }
 
   return json({ error: 'Not found' }, 404);

@@ -7,13 +7,13 @@ import { ProofSheet } from './ProofSheet';
 import { AlbumScreen } from './screens/AlbumScreen';
 import { Counter } from './screens/Counter';
 import { PackOpening } from './screens/PackOpening';
+import { SortScreen } from './screens/SortScreen';
 import { useSeries } from './series';
 import { Shell, useTab, type Tab } from './Shell';
 import { useToast } from './Toast';
 
-const TITLES: Record<'trade' | 'sort', [string, string]> = {
+const TITLES: Record<'trade', [string, string]> = {
   trade: ['Window 2 · Exchange', 'Trade 3 doubles for a pack'],
-  sort: ['Window 3 · Sorting room', 'Sort the mail'],
 };
 
 export const App = (): React.JSX.Element => {
@@ -62,6 +62,7 @@ export const App = (): React.JSX.Element => {
       return <Counter album={album} series={series} onTab={setTab} />;
     }
     if (t === 'album') return <AlbumScreen album={album} series={series} loading={loading} />;
+    if (t === 'sort') return <SortScreen series={series} />;
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <p className="label-caps">{TITLES[t][0]}</p>

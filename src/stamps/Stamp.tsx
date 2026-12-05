@@ -10,9 +10,10 @@ type StampProps = {
   number: StampNumber;
   width?: number;          // CSS px across the paper
   caption?: boolean;       // name and number under the art
+  label?: string;          // what screen readers hear; defaults to the stamp's name and number
 };
 
-export const Stamp = ({ series, number, width = 160, caption = true }: StampProps): React.JSX.Element => {
+export const Stamp = ({ series, number, width = 160, caption = true, label }: StampProps): React.JSX.Element => {
   const job = printJob(series, number);
   const [art, setArt] = useState<{ key: string; url: string } | { key: string; error: true } | null>(null);
   const ref = useRef<HTMLElement>(null);
@@ -49,7 +50,7 @@ export const Stamp = ({ series, number, width = 160, caption = true }: StampProp
   const small = width < 130;
 
   return (
-    <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} style={{ width }} aria-label={stampLabel(series, number)}>
+    <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} style={{ width }} aria-label={label ?? stampLabel(series, number)}>
       <div className="stamp-frame">
         <div className="stamp-art" style={{ aspectRatio: `${job.W} / ${job.H}` }}>
           {current && 'url' in current && <img src={current.url} alt="" />}
