@@ -350,17 +350,20 @@ a:hover { color: var(--stamp-red); }
 /* The counter (home) */
 .counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 .pack-hero { position: relative; width: 220px; height: 190px; flex: none; }
+/* Airmail envelope paper: white, with the red-and-blue airmail stripe as its border. */
+.pack-hero-sleeve, .pack-envelope {
+  border: 6px solid transparent;
+  border-radius: 8px;
+  background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--airmail-stripe) border-box;
+  box-shadow: var(--shadow-soft);
+}
 .pack-hero-sleeve {
-  /* An airmail envelope seen from the back: white paper with a striped border, opened at the top. */
+  /* The counter's pack: an envelope seen from the back, opened at the top. */
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   height: 112px;
-  border: 6px solid transparent;
-  border-radius: 8px;
-  background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--airmail-stripe) border-box;
-  box-shadow: var(--shadow-soft);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -421,28 +424,55 @@ a:hover { color: var(--stamp-red); }
 }
 
 /* Pack opening */
+/* A sealed pack: the same envelope from the back, flap still closed, with a dotted tear line. */
 .pack-envelope {
   width: 300px;
   max-width: 100%;
   height: 200px;
-  background: rgba(234, 243, 251, 0.7);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
   position: relative;
+  overflow: hidden;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
+  padding-bottom: 34px;
 }
 .pack-envelope::before {
+  /* Bottom flap, shaded, and the fold lines from each corner. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 100 L50 55 L100 100' fill='none' stroke='%23C3D7EA' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(var(--panel), var(--panel));
+  clip-path: polygon(0 100%, 50% 55%, 100% 100%);
+}
+.pack-envelope::after {
+  /* The dotted tear line along the top. */
   content: '';
   position: absolute;
   left: 0;
   right: 0;
-  top: 34px;
+  top: 30px;
   border-top: 3px dotted var(--ink);
+  z-index: 2;
 }
-.pack-tear-label { position: absolute; top: 10px; right: 14px; font-size: 12px; }
+.pack-envelope-flap {
+  /* The sealed top flap: a white triangle with a faint outline (the blue showing round its edge), pointing down. */
+  position: absolute;
+  inset: 0 0 auto;
+  height: 62%;
+  background: var(--panel-line);
+  clip-path: polygon(0 0, 50% 100%, 100% 0);
+}
+.pack-envelope-flap::after {
+  content: '';
+  position: absolute;
+  inset: 0 2px 2px;
+  background: var(--paper);
+  clip-path: polygon(0 0, 50% 100%, 100% 0);
+}
+.pack-envelope > .mark { position: relative; z-index: 1; background: var(--paper); }
+.pack-tear-label { position: absolute; top: 8px; right: 12px; font-size: 12px; z-index: 2; }
 .pack-slot { display: flex; justify-content: center; }
 .face-down {
   width: 100%;

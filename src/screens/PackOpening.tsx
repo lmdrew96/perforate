@@ -53,6 +53,7 @@ export const PackOpening = ({ album, pack, series, onFiled }: Props): React.JSX.
       {!torn ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
           <div className="pack-envelope" aria-hidden="true">
+            <span className="pack-envelope-flap" />
             <span className="label pack-tear-label">TEAR HERE</span>
             <span className="mark" style={{ fontSize: 30, transform: 'rotate(-6deg)' }}>5 STAMPS</span>
           </div>

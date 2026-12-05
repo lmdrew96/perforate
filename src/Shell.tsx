@@ -46,7 +46,7 @@ export const Shell = ({ tab, onTab, packs, account, children }: ShellProps): Rea
       <header className="shell-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <span className="mark" style={{ fontSize: 32, transform: 'rotate(-2deg)' }}>PERFORATE</span>
-          <span className="label" style={{ fontSize: 13, lineHeight: 1.35 }}>Stamps printed from<br />your LoomSeed recipes</span>
+          <span className="label" style={{ fontSize: 13, lineHeight: 1.35 }}>Digital stamps by Nae • Collect 'em all!</span>
         </div>
         <nav aria-label="Counter windows" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {TABS.map((t) => (
