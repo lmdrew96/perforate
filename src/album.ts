@@ -3,7 +3,7 @@
 //   here yet) starts with one free pack. Guests draw their packs on the device.
 // - A signed-in player's album lives on the server; packs are drawn and filed there.
 import { useSyncExternalStore } from 'react';
-import { drawPack, parseStampKey, stampKey, type StampRef } from '../shared/draw';
+import { drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
 import { dealRound, gradeRound, WIN_SCORE, type SortRound } from '../shared/sort';
 
@@ -155,6 +155,16 @@ export const shouldNudge = (): boolean => {
 };
 export const signIn = async (username: string, password: string): Promise<void> => take(await call('/api/signin', { username, password }));
 export const signOut = async (): Promise<void> => take(await call('/api/signout', {}));
+
+/** Hands in 3 spares (stamp keys; the same key twice means two of its spares) for a pack. */
+export const tradeIn = async (picks: string[]): Promise<void> => {
+  if (account.status === 'player') return take(await call('/api/trade', { picks }));
+  const need = tradeNeeds(guest.owned, picks);
+  if (!need) throw new Error('Pick 3 spares you still have.');
+  const owned = { ...guest.owned };
+  for (const [k, n] of need) owned[k] -= n;
+  saveGuest({ ...guest, owned, packs: guest.packs + 1 });
+};
 
 // A guest's sorting round lives only in memory: reloading mid-round just means a new sack.
 let guestRound: SortRound | null = null;

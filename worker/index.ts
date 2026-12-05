@@ -1,5 +1,5 @@
 // Perforate's server: a small JSON API under /api. Everything else is static files.
-import { dealSort, filePack, finishSort, importGuestAlbum, openPack, readAlbum } from './album';
+import { dealSort, filePack, finishSort, importGuestAlbum, openPack, readAlbum, tradeIn } from './album';
 import { AuthError, clearCookie, createSession, currentPlayer, sessionCookie, signIn, signOut, signUp, type Player } from './auth';
 import { listSeries } from './loomseed';
 
@@ -89,6 +89,10 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
     return signedIn(req, env, player);
   }
 
+  if (path === '/api/trade' && method === 'POST') {
+    if (!(await tradeIn(env.DB, player.id, (await readJson(req)).picks))) return json({ error: 'Pick 3 spares you still have.' }, 409);
+    return signedIn(req, env, player);
+  }
   if (path === '/api/sort/deal' && method === 'POST') {
     const ids = (await listSeries(env.LOOMSEED)).map((s) => s.id);
     if (ids.length < 2) return json({ error: 'There aren’t enough stamp series to sort yet.' }, 409);

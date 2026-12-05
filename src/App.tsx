@@ -8,13 +8,11 @@ import { AlbumScreen } from './screens/AlbumScreen';
 import { Counter } from './screens/Counter';
 import { PackOpening } from './screens/PackOpening';
 import { SortScreen } from './screens/SortScreen';
+import { TradeScreen } from './screens/TradeScreen';
 import { useSeries } from './series';
 import { Shell, useTab, type Tab } from './Shell';
 import { useToast } from './Toast';
 
-const TITLES: Record<'trade', [string, string]> = {
-  trade: ['Window 2 · Exchange', 'Trade 3 doubles for a pack'],
-};
 
 export const App = (): React.JSX.Element => {
   const toast = useToast();
@@ -63,12 +61,7 @@ export const App = (): React.JSX.Element => {
     }
     if (t === 'album') return <AlbumScreen album={album} series={series} loading={loading} />;
     if (t === 'sort') return <SortScreen series={series} />;
-    return (
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <p className="label-caps">{TITLES[t][0]}</p>
-        <h1 style={{ fontSize: 36 }}>{TITLES[t][1]}</h1>
-      </section>
-    );
+    return <TradeScreen album={album} series={series} />;
   };
 
   return (

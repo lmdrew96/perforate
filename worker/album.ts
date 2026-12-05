@@ -1,7 +1,7 @@
 // A signed-in player's album in D1: packs on hand, owned stamps, and the pack being opened.
 // Each change is one guarded statement or one batch (a transaction), so double clicks
 // and two open tabs can't spend a pack twice or file it twice.
-import { drawPack, parseStampKey, stampKey, type StampRef } from '../shared/draw';
+import { drawPack, parseStampKey, stampKey, tradeNeeds, type StampRef } from '../shared/draw';
 import type { Album } from '../shared/player';
 import { dealRound, gradeRound, isSortRound, WIN_SCORE, type SortRound } from '../shared/sort';
 
@@ -109,4 +109,27 @@ export const finishSort = async (db: D1Database, playerId: string, answers: unkn
     .bind(playerId, row.sort_round, earned ? 1 : 0)
     .run();
   return res.meta.changes === 1 ? { score, earned } : null;
+};
+
+/**
+ * Hands in 3 spares for a pack. A count that would drop below 1 becomes NULL, which breaks the
+ * NOT NULL rule and rolls the whole batch back, so a trade either fully happens or not at all.
+ */
+export const tradeIn = async (db: D1Database, playerId: string, picks: unknown): Promise<boolean> => {
+  const need = tradeNeeds((await readAlbum(db, playerId)).owned, picks);
+  if (!need) return false;
+  const stmts = [...need].map(([key, n]) => {
+    const ref = parseStampKey(key)!;
+    return db
+      .prepare('UPDATE stamps SET count = CASE WHEN count - ?4 >= 1 THEN count - ?4 ELSE NULL END WHERE player_id = ?1 AND recipe_id = ?2 AND number = ?3')
+      .bind(playerId, ref.recipeId, ref.number, n);
+  });
+  stmts.push(db.prepare('UPDATE players SET packs = packs + 1 WHERE id = ?1').bind(playerId));
+  try {
+    await db.batch(stmts);
+    return true;
+  } catch (err) {
+    if (String(err).includes('NOT NULL')) return false; // spares ran out in the meantime
+    throw err;
+  }
 };

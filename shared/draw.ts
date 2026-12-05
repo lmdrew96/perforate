@@ -40,3 +40,20 @@ export const drawPack = (recipeIds: string[], rand: () => number = secureRandom)
   if (recipeIds.length === 0) throw new Error('There are no series to draw from');
   return Array.from({ length: PACK_SIZE }, () => drawStamp(recipeIds, rand));
 };
+
+export const TRADE_SIZE = 3;
+
+/**
+ * Checks a trade-in of spares against an album: exactly 3 picks, each a stamp you own at least
+ * twice, never handing in your last copy. Returns how many of each stamp go, or null if it isn't valid.
+ */
+export const tradeNeeds = (owned: Record<string, number>, picks: unknown): Map<string, number> | null => {
+  if (!Array.isArray(picks) || picks.length !== TRADE_SIZE) return null;
+  const need = new Map<string, number>();
+  for (const k of picks) {
+    if (typeof k !== 'string' || !parseStampKey(k)) return null;
+    need.set(k, (need.get(k) ?? 0) + 1);
+  }
+  for (const [k, n] of need) if ((owned[k] ?? 0) - n < 1) return null;
+  return need;
+};
