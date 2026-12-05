@@ -13,8 +13,7 @@
       // Player albums, accounts and sessions.
       "binding": "DB",
       "database_name": "perforate",
-      // Placeholder until `npx wrangler d1 create perforate` is run; paste the id it prints.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "99c54fc4-d97d-4dda-a1ca-ba86b7be5486",
       "migrations_dir": "migrations"
     },
     {
@@ -25,6 +24,9 @@
       "database_id": "e5e28a9c-3be1-4166-95cc-d90bc3fb13fc",
       "remote": true
     }
+  ],
+  "routes": [
+    { "pattern": "perf.adhdesigns.dev", "custom_domain": true }
   ],
   "observability": { "enabled": true }
 }
