@@ -281,6 +281,32 @@ a:hover { color: var(--stamp-red); }
 }
 .stamp-mark-misprint { color: var(--misprint-ink); border-color: var(--misprint-ink); }
 
+/* The counter (home) */
+.counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.pack-hero { position: relative; width: 220px; height: 190px; flex: none; }
+.pack-hero-sleeve {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 108px;
+  background: rgba(234, 243, 251, 0.64);
+  border: 1.5px solid rgba(30, 26, 22, 0.55);
+  border-radius: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+}
+.meter {
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  background: var(--panel-line);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.meter > div { height: 100%; background: var(--ink); }
+
 /* Album pages: ruled pale-blue paper */
 .album-page {
   background-color: var(--paper);

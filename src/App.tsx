@@ -20,7 +20,7 @@ export const App = (): React.JSX.Element => {
     if (t === 'proofs') return <ProofSheet />;
     if (t === 'counter') {
       if (album.opening) return <PackOpening album={album} pack={album.opening} series={series} onFiled={() => setTab('album')} />;
-      return <Counter album={album} series={series} />;
+      return <Counter album={album} series={series} onTab={setTab} />;
     }
     if (t === 'album') return <AlbumScreen album={album} series={series} loading={loading} />;
     return (
