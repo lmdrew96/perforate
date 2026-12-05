@@ -1,0 +1,167 @@
+/* Perforate theme: a friendly post office counter on crumpled kraft paper.
+   Light only. Every colour and font lives here as a token; components use the tokens. */
+
+@font-face { font-family: 'Embossing Tape'; src: url('/fonts/embossing-tape-1.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Embossing Tape'; src: url('/fonts/embossing-tape-2.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Embossing Tape'; src: url('/fonts/embossing-tape-3.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Angelika Playfull'; src: url('/fonts/angelika-playfull.otf') format('opentype'); font-display: swap; }
+
+:root {
+  color-scheme: light;
+
+  /* Colours */
+  --kraft: #C8A47A;          /* shows while the paper photo loads */
+  --header: #719FD1;
+  --card: #D6E6F3;
+  --panel: #EAF3FB;
+  --panel-line: #C3D7EA;     /* album ruling, progress tracks */
+  --ink: #1E1A16;
+  --stamp-red: #8E1C15;
+  --airmail-blue: #2B4C7E;
+  --misprint-ink: #4A1F6E;
+  --paper: #FFFFFF;
+  --paper-misprint: #EEE4F2;
+  --art-blank: #D3DEE8;      /* behind stamp art before it draws */
+  --cubby-wall: #5A3E24;
+  --cubby: #3B2817;
+  --cubby-edge: #2A1B0E;
+  --slot-line: #7A6347;      /* dashed empty slots */
+  --good: #1E4D2B;
+  --on-dark: #FFFFFF;
+
+  /* Type */
+  --font-heading: 'Embossing Tape', 'Courier New', monospace;
+  --font-body: 'Angelika Playfull', 'Comic Sans MS', sans-serif;
+  --font-label: 'JetBrains Mono', ui-monospace, monospace;
+  --body-size: 17px;
+
+  /* Shape */
+  --radius-card: 18px;
+  --radius-inner: 12px;
+  --radius-pill: 999px;
+  --shadow-card: 0 6px 16px rgba(40, 25, 10, 0.28);
+  --shadow-soft: 0 3px 10px rgba(40, 25, 10, 0.28);
+  --shadow-header: 0 3px 14px rgba(40, 25, 10, 0.25);
+  --airmail-stripe: repeating-linear-gradient(-45deg, var(--stamp-red) 0 14px, var(--paper) 14px 22px, var(--airmail-blue) 22px 36px, var(--paper) 36px 44px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  min-height: 100vh;
+  background: var(--kraft) url('/kraft-paper.jpg') center / cover fixed;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  line-height: 1.5;
+}
+
+h1, h2, h3, .ink {
+  font-family: var(--font-heading);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+p { margin: 0; }
+
+.label {
+  font-family: var(--font-label);
+  font-size: 14px;
+}
+.label-caps {
+  font-family: var(--font-label);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--stamp-red);
+}
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+a { color: var(--ink); }
+a:hover { color: var(--stamp-red); }
+
+/* Surfaces */
+.card {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.panel {
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+}
+
+/* Header */
+.site-header {
+  background: var(--header);
+  box-shadow: var(--shadow-header);
+  position: relative;
+  z-index: 1;
+}
+.airmail-edge {
+  height: 8px;
+  background: var(--airmail-stripe);
+}
+
+/* Pills: buttons, tabs, chips */
+.btn {
+  border-radius: var(--radius-pill);
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 2px solid var(--ink);
+  background: transparent;
+}
+.btn-stamp {
+  font-family: var(--font-heading);
+  letter-spacing: 0.03em;
+  font-size: 20px;
+  border: none;
+  border-radius: var(--radius-pill);
+  min-height: 48px;
+  padding: 14px 24px;
+  background: var(--stamp-red);
+  color: var(--on-dark);
+  box-shadow: var(--shadow-soft);
+}
+.chip {
+  font-family: var(--font-label);
+  font-size: 15px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--ink);
+  background: var(--card);
+  padding: 9px 12px;
+}
+
+/* Rubber-stamp marks: the logo, ORIGINAL, MISPRINT */
+.mark {
+  font-family: var(--font-heading);
+  color: var(--stamp-red);
+  border: 3px solid var(--stamp-red);
+  border-radius: 14px;
+  padding: 4px 12px 0;
+  display: inline-block;
+}
+.mark-misprint { color: var(--misprint-ink); border-color: var(--misprint-ink); }
+
+/* Text fields stay 16px+ on touch screens so iPhone Safari doesn't zoom on focus. */
+input {
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-inner);
+  padding: 10px;
+  min-height: 44px;
+  font-family: var(--font-label);
+  font-size: 15px;
+}
+@media (pointer: coarse) {
+  input { font-size: 16px; }
+}
