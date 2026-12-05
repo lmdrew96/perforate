@@ -47,12 +47,64 @@ const pump = (): void => {
   }
 };
 
+// Prints are also kept on the device in Cache Storage, so a stamp grows once per device, not
+// once per visit (reaction-diffusion takes ~2s a stamp). Bump PRINT_VERSION whenever the
+// renderer's output changes (techniques, colouring, misprint ink): the old prints are cleared.
+const PRINT_VERSION = 1;
+const CACHE = `perforate-prints-v${PRINT_VERSION}`;
+const canCache = typeof caches !== 'undefined';
+
+if (canCache) {
+  caches.keys().then(
+    (names) => Promise.all(names.filter((n) => n.startsWith('perforate-prints-') && n !== CACHE).map((n) => caches.delete(n))),
+    (err) => console.error('Could not tidy old stamp prints', err),
+  );
+}
+
+// The cache entry's address: the job key plus a fingerprint of everything that shapes the art,
+// so a recipe that somehow changed in LoomSeed would print fresh rather than show a stale stamp.
+const cacheUrl = (job: PrintJob): string => {
+  const shape = JSON.stringify([job.board, job.P, job.W, job.H, job.seed, job.colors, job.dither, job.misprint]);
+  let h = 2166136261;
+  for (let i = 0; i < shape.length; i++) h = Math.imul(h ^ shape.charCodeAt(i), 16777619);
+  return `/__prints/${encodeURIComponent(job.key)}/${(h >>> 0).toString(36)}.png`;
+};
+
+const fromDevice = async (job: PrintJob): Promise<string | null> => {
+  if (!canCache) return null;
+  try {
+    const hit = await (await caches.open(CACHE)).match(cacheUrl(job));
+    return hit ? URL.createObjectURL(await hit.blob()) : null;
+  } catch (err) {
+    console.error('Could not read a kept stamp print', err);
+    return null;
+  }
+};
+
+const keepOnDevice = async (job: PrintJob, url: string): Promise<void> => {
+  if (!canCache) return;
+  try {
+    const blob = await (await fetch(url)).blob();
+    await (await caches.open(CACHE)).put(cacheUrl(job), new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+  } catch (err) {
+    console.error('Could not keep a stamp print on this device', err);
+  }
+};
+
+const grow = (job: PrintJob): Promise<string> =>
+  new Promise<string>((resolve, reject) => {
+    queue.push({ job, resolve, reject });
+    pump();
+  });
+
 export const print = (job: PrintJob): Promise<string> => {
   const known = printed.get(job.key);
   if (known) return known;
-  const promise = new Promise<string>((resolve, reject) => {
-    queue.push({ job, resolve, reject });
-    pump();
+  const promise = fromDevice(job).then(async (kept) => {
+    if (kept) return kept;
+    const url = await grow(job);
+    void keepOnDevice(job, url);
+    return url;
   });
   // A failed print isn't remembered, so the next look tries again.
   promise.catch(() => printed.delete(job.key));
