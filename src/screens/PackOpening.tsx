@@ -79,7 +79,7 @@ export const PackOpening = ({ album, pack, series, onFiled }: Props): React.JSX.
                     </button>
                   ) : (
                     <div className="flip-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-                      {s ? <Stamp series={s} number={n} width={STAMP_W} /> : <p className="label">A retired series</p>}
+                      {s ? <Stamp series={s} number={n} width={STAMP_W} enlarge /> : <p className="label">A retired series</p>}
                       <span className={'chip' + (tags[i] === 'New!' ? ' chip-new' : '')} aria-label={s ? `${stampLabel(s, n)}: ${tags[i]}` : tags[i]}>{tags[i]}</span>
                     </div>
                   )}

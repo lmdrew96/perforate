@@ -2,7 +2,7 @@
 // straight on the paper, and a one-line caption under it. The paper is sized to a whole number
 // of perforation pitches in both directions, so every hole lands centred on an edge.
 // The original gets an ORIGINAL rubber stamp; the misprint is on lavender paper with a MISPRINT mark.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Series } from '../../shared/series';
 import type { Tell } from '../../shared/sort';
 import { MISPRINT, printJob, stampLabel, type StampNumber } from './catalogue';
@@ -15,6 +15,7 @@ type StampProps = {
   caption?: boolean;       // name and number under the art
   label?: string;          // what screen readers hear; defaults to the stamp's name and number
   forgery?: Tell;          // a Sort the mail fake: shifted palette, mirrored art or wrong perforations
+  enlarge?: boolean;       // clicking opens the stamp enlarged on a perforated sheet
 };
 
 // Real sheets: a 2.5px hole every 8px (Kenning's). A forgery's perforator is set wrong.
@@ -24,11 +25,12 @@ const CAPTION_GAP = 5;
 
 const snap = (n: number, pitch: number, up = false): number => Math.max(4, up ? Math.ceil(n / pitch) : Math.round(n / pitch)) * pitch;
 
-export const Stamp = ({ series, number, width = 160, caption = true, label, forgery }: StampProps): React.JSX.Element => {
+export const Stamp = ({ series, number, width = 160, caption = true, label, forgery, enlarge = false }: StampProps): React.JSX.Element => {
   const job = printJob(series, number, forgery);
   const [art, setArt] = useState<{ key: string; url: string } | { key: string; error: true } | null>(null);
   const ref = useRef<HTMLElement>(null);
   const [near, setNear] = useState(false);
+  const [big, setBig] = useState(false);
 
   // Only print once the stamp is near the screen, so a long album doesn't grow every stamp at once.
   useEffect(() => {
@@ -79,6 +81,7 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
 
   return (
     <figure ref={ref} className={'stamp' + (misprint ? ' stamp-misprint' : '')} aria-label={label ?? stampLabel(series, number)}>
+      {enlarge && <button type="button" className="stamp-enlarge" aria-label={`Enlarge ${stampLabel(series, number)}`} onClick={() => setBig(true)} />}
       <div className="stamp-paper" style={paperStyle}>
         <div className="stamp-art" style={{ width: artW, height: artH }}>
           {current && 'url' in current && <img src={current.url} alt="" style={forgery === 'mirror' ? { transform: 'scaleX(-1)' } : undefined} />}
@@ -93,6 +96,66 @@ export const Stamp = ({ series, number, width = 160, caption = true, label, forg
       </div>
       {number === 1 && <span className="stamp-mark" style={{ fontSize: small ? 10 : 14 }}>ORIGINAL</span>}
       {misprint && <span className="stamp-mark stamp-mark-misprint" style={{ fontSize: small ? 10 : 14 }}>MISPRINT</span>}
+      {big && <EnlargedStamp series={series} number={number} onClose={() => setBig(false)} />}
     </figure>
+  );
+};
+
+// The enlargement: the stamp on a souvenir sheet, a bigger piece of perforated paper that is the
+// modal itself. The stamp is drawn at its usual size and zoomed whole, so its perforations,
+// caption and marks grow with it. The sheet is sized to whole pitches, like a stamp's paper.
+const BASE_W = 160;
+const SHEET_PAD = 32;
+
+const EnlargedStamp = ({ series, number, onClose }: { series: Series; number: StampNumber; onClose: () => void }): React.JSX.Element => {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [sheet, setSheet] = useState<{ w: number; h: number } | null>(null);
+  const job = printJob(series, number);
+
+  // As big as the window allows, up to 3.5×, leaving room for the sheet margin and Close.
+  const fitW = (window.innerWidth - 32 - SHEET_PAD * 2) / BASE_W;
+  const fitH = (window.innerHeight - 32 - SHEET_PAD * 2 - 64) / (BASE_W * (job.H / job.W) + 40);
+  const zoom = Math.max(1, Math.min(3.5, fitW, fitH));
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  // Measure what's on the sheet, then cut the paper to whole pitches around it.
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const fit = (): void => {
+      const r = el.getBoundingClientRect();
+      setSheet({ w: snap(r.width + SHEET_PAD * 2, PERF.pitch, true), h: snap(r.height + SHEET_PAD * 2, PERF.pitch, true) });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const sheetStyle = {
+    width: sheet?.w,
+    height: sheet?.h,
+    visibility: sheet ? undefined : 'hidden',
+    '--perf-pitch': `${PERF.pitch}px`,
+    '--perf-hole': `${PERF.hole}px`,
+  } as CSSProperties;
+
+  return (
+    <dialog ref={dialog} className="stamp-dialog" aria-label={stampLabel(series, number)} onClose={onClose}
+      onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
+      <div className="stamp-sheet" style={sheetStyle}>
+        <div ref={inner} className="stamp-sheet-inner">
+          <div style={{ zoom }}>
+            <Stamp series={series} number={number} width={BASE_W} />
+          </div>
+          <button type="button" className="btn label" autoFocus onClick={() => dialog.current?.close()}>Close</button>
+        </div>
+      </div>
+    </dialog>
   );
 };

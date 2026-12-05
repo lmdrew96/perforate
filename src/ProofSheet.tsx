@@ -28,7 +28,7 @@ export const ProofSheet = (): React.JSX.Element => {
             </select>
           </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
-            {[...NUMBERS, MISPRINT].map((n) => <Stamp key={current.id + n} series={current} number={n} width={190} />)}
+            {[...NUMBERS, MISPRINT].map((n) => <Stamp key={current.id + n} series={current} number={n} width={190} enlarge />)}
           </div>
         </div>
       )}

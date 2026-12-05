@@ -89,7 +89,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
         {featured && (
           <div className="panel" style={{ padding: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
             <span className="label-caps">On display today</span>
-            <Stamp series={featured} number={1} width={220} />
+            <Stamp series={featured} number={1} width={220} enlarge />
             <p style={{ lineHeight: 1.45 }}>{featured.name}, the original, exactly as it was saved in LoomSeed.</p>
           </div>
         )}

@@ -235,6 +235,8 @@ a:hover { color: var(--stamp-red); }
   display: flex;
   flex-direction: column;
   background: var(--stamp-paper);
+}
+.stamp-paper, .stamp-sheet {
   -webkit-mask:
     radial-gradient(circle, #0000 var(--perf-hole), #000 calc(var(--perf-hole) + 0.3px))
       calc(var(--perf-pitch) / -2) calc(var(--perf-pitch) / -2) / var(--perf-pitch) var(--perf-pitch),
@@ -289,6 +291,43 @@ a:hover { color: var(--stamp-red); }
   pointer-events: none;
 }
 .stamp-mark-misprint { color: var(--misprint-ink); border-color: var(--misprint-ink); }
+
+/* Click a stamp to enlarge it: a clear button over the paper, and a souvenir sheet as the modal. */
+.stamp-enlarge {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: zoom-in;
+}
+.stamp-dialog {
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  overflow: visible;
+  filter: drop-shadow(0 8px 18px rgba(40, 25, 10, 0.45));
+}
+.stamp-dialog::backdrop { background: rgba(30, 26, 22, 0.58); }
+.stamp-sheet {
+  box-sizing: border-box;
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: sheet-in 200ms ease-out;
+}
+.stamp-sheet-inner { display: flex; flex-direction: column; align-items: center; gap: 18px; width: max-content; }
+@keyframes sheet-in {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp-sheet { animation: none; }
+}
 
 /* The counter (home) */
 .counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }

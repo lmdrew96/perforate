@@ -32,7 +32,7 @@ const SeriesPage = ({ album, s }: { album: Album; s: Series }): React.JSX.Elemen
           return (
             <div key={n} className="album-slot" style={{ width: SLOT_W }}>
               {count > 0 ? (
-                <Stamp series={s} number={n} width={SLOT_W} />
+                <Stamp series={s} number={n} width={SLOT_W} enlarge />
               ) : (
                 <div className={'empty-slot' + (n === MISPRINT ? ' empty-slot-misprint' : '')}><span className="label">{name}</span></div>
               )}
