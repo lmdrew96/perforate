@@ -42,7 +42,7 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
 
   if (path === '/api/series' && method === 'GET') {
     // Short cache: a recipe saved in LoomSeed shows up as a series within a minute.
-    return json({ series: await listSeries(env.LOOMSEED) }, 200, { 'Cache-Control': 'public, max-age=60' });
+    return json({ series: await listSeries(env.LOOMSEED, env.DB) }, 200, { 'Cache-Control': 'public, max-age=60' });
   }
 
   if (method === 'POST' && !sameOrigin(req, url)) return json({ error: 'Not allowed from another site.' }, 403);
@@ -55,7 +55,7 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
     const body = await readJson(req);
     const player = await signUp(env.DB, body);
     // Signing up keeps the guest's album: their stamps and packs move into the new account.
-    if (body.guestAlbum) await importGuestAlbum(env.DB, player.id, body.guestAlbum, (await listSeries(env.LOOMSEED)).map((s) => s.id));
+    if (body.guestAlbum) await importGuestAlbum(env.DB, player.id, body.guestAlbum, (await listSeries(env.LOOMSEED, env.DB)).map((s) => s.id));
     const token = await createSession(env.DB, player.id);
     const res = await signedIn(req, env, player, 201);
     res.headers.append('Set-Cookie', sessionCookie(token));
@@ -78,7 +78,7 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
   if (!player) return json({ error: 'Sign in first.' }, 401);
 
   if (path === '/api/packs/open' && method === 'POST') {
-    const ids = (await listSeries(env.LOOMSEED)).map((s) => s.id);
+    const ids = (await listSeries(env.LOOMSEED, env.DB)).map((s) => s.id);
     if (ids.length === 0) return json({ error: 'There are no stamp series yet.' }, 409);
     if (await openPack(env.DB, player.id, ids)) return signedIn(req, env, player);
     const album = await readAlbum(env.DB, player.id);
@@ -94,7 +94,7 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
     return signedIn(req, env, player);
   }
   if (path === '/api/sort/deal' && method === 'POST') {
-    const ids = (await listSeries(env.LOOMSEED)).map((s) => s.id);
+    const ids = (await listSeries(env.LOOMSEED, env.DB)).map((s) => s.id);
     if (ids.length < 2) return json({ error: 'There aren’t enough stamp series to sort yet.' }, 409);
     const kind = (await readJson(req)).kind === 'lookalike' ? 'lookalike' : 'series';
     const round = await dealSort(env.DB, player.id, ids, kind);
