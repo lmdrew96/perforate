@@ -1,7 +1,8 @@
 // The header every screen sits under: logo, the four counter windows, packs on hand, who's at the counter.
 import { useEffect, useState, type ReactNode } from 'react';
 
-export type Tab = 'counter' | 'album' | 'trade' | 'sort';
+// 'proofs' is the printer's proof sheet: reachable at /#proofs, not shown as a tab.
+export type Tab = 'counter' | 'album' | 'trade' | 'sort' | 'proofs';
 
 export const TABS: { id: Tab; label: string }[] = [
   { id: 'counter', label: 'The counter' },
@@ -12,7 +13,7 @@ export const TABS: { id: Tab; label: string }[] = [
 
 const fromHash = (): Tab => {
   const h = window.location.hash.slice(1);
-  return TABS.some((t) => t.id === h) ? (h as Tab) : 'counter';
+  return h === 'proofs' || TABS.some((t) => t.id === h) ? (h as Tab) : 'counter';
 };
 
 // The open tab lives in the URL hash, so refresh and the back button keep your place.
