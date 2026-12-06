@@ -43,6 +43,8 @@ const useHaiku = (seriesId: string | undefined): string | null => {
   return poem && poem.id === seriesId ? poem.haiku : null;
 };
 
+const PROGRESS_SHOWN = 5;
+
 const EARN: { window: string; title: string; text: string; action: string; tab: Tab }[] = [
   { window: 'Window 2', title: 'Trade 3 doubles', text: 'Hand over three spare stamps, get a sealed pack back.', action: 'Go to trade-ins', tab: 'trade' },
   { window: 'Window 2', title: 'Finish a series', text: 'Collect all six numbers of one recipe for a bonus pack.', action: 'See your series', tab: 'album' },
@@ -57,10 +59,15 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
   const [back, front] = envelopeStamps(active, featured);
   const haiku = useHaiku(featured?.id);
   const stats = albumStats(album, series);
-  const progress = series
+  // Only the few series closest to done show here, so the card stays short however many recipes
+  // there are; the rest are counted, and the album has them all.
+  const started = series
     .map((s) => ({ s, have: numbersOwned(album, s.id) }))
-    .filter((p) => p.have > 0)
+    .filter((p) => p.have > 0 && p.have < 6)
     .sort((a, b) => b.have - a.have);
+  const progress = started.slice(0, PROGRESS_SHOWN);
+  const moreStarted = started.length - progress.length;
+  const notStarted = active.filter((s) => numbersOwned(album, s.id) === 0).length;
 
   const [busy, setBusy] = useState(false);
   const open = async (): Promise<void> => {
@@ -134,9 +141,9 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
           <div><div className="ink" style={{ fontSize: 26 }}>{stats.done}</div><div className="label" style={{ fontSize: 13 }}>series done</div></div>
         </div>
         <div className="panel" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <span className="label-caps">Series progress</span>
+          <span className="label-caps">Closest to done</span>
           {progress.length === 0 ? (
-            <p>No series started yet. Your first pack will start a few.</p>
+            <p>{stats.total === 0 ? 'No series started yet. Your first pack will start a few.' : 'Every series you’ve started is done. Open a pack to start more.'}</p>
           ) : (
             progress.map(({ s, have }) => (
               <div key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -148,7 +155,12 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
               </div>
             ))
           )}
-          {progress.length > 0 && <p className="label" style={{ fontSize: 13 }}>{active.filter((s) => numbersOwned(album, s.id) === 0).length} more series not started yet.</p>}
+          {(moreStarted > 0 || notStarted > 0) && (
+            <p className="label" style={{ fontSize: 13 }}>
+              {[moreStarted > 0 && `${moreStarted} more started`, notStarted > 0 && `${notStarted} not started yet`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <button type="button" className="btn label" style={{ alignSelf: 'flex-start' }} onClick={() => onTab('album')}>See every series</button>
         </div>
       </aside>
     </div>

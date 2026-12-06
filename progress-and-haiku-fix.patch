@@ -1,0 +1,101 @@
+diff --git a/src/screens/Counter.tsx b/src/screens/Counter.tsx
+index 7648b4e..6b3915e 100644
+--- a/src/screens/Counter.tsx
++++ b/src/screens/Counter.tsx
+@@ -43,6 +43,8 @@ const useHaiku = (seriesId: string | undefined): string | null => {
+   return poem && poem.id === seriesId ? poem.haiku : null;
+ };
+ 
++const PROGRESS_SHOWN = 5;
++
+ const EARN: { window: string; title: string; text: string; action: string; tab: Tab }[] = [
+   { window: 'Window 2', title: 'Trade 3 doubles', text: 'Hand over three spare stamps, get a sealed pack back.', action: 'Go to trade-ins', tab: 'trade' },
+   { window: 'Window 2', title: 'Finish a series', text: 'Collect all six numbers of one recipe for a bonus pack.', action: 'See your series', tab: 'album' },
+@@ -57,10 +59,15 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
+   const [back, front] = envelopeStamps(active, featured);
+   const haiku = useHaiku(featured?.id);
+   const stats = albumStats(album, series);
+-  const progress = series
++  // Only the few series closest to done show here, so the card stays short however many recipes
++  // there are; the rest are counted, and the album has them all.
++  const started = series
+     .map((s) => ({ s, have: numbersOwned(album, s.id) }))
+-    .filter((p) => p.have > 0)
++    .filter((p) => p.have > 0 && p.have < 6)
+     .sort((a, b) => b.have - a.have);
++  const progress = started.slice(0, PROGRESS_SHOWN);
++  const moreStarted = started.length - progress.length;
++  const notStarted = active.filter((s) => numbersOwned(album, s.id) === 0).length;
+ 
+   const [busy, setBusy] = useState(false);
+   const open = async (): Promise<void> => {
+@@ -134,9 +141,9 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
+           <div><div className="ink" style={{ fontSize: 26 }}>{stats.done}</div><div className="label" style={{ fontSize: 13 }}>series done</div></div>
+         </div>
+         <div className="panel" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+-          <span className="label-caps">Series progress</span>
++          <span className="label-caps">Closest to done</span>
+           {progress.length === 0 ? (
+-            <p>No series started yet. Your first pack will start a few.</p>
++            <p>{stats.total === 0 ? 'No series started yet. Your first pack will start a few.' : 'Every series you’ve started is done. Open a pack to start more.'}</p>
+           ) : (
+             progress.map(({ s, have }) => (
+               <div key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+@@ -148,7 +155,12 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
+               </div>
+             ))
+           )}
+-          {progress.length > 0 && <p className="label" style={{ fontSize: 13 }}>{active.filter((s) => numbersOwned(album, s.id) === 0).length} more series not started yet.</p>}
++          {(moreStarted > 0 || notStarted > 0) && (
++            <p className="label" style={{ fontSize: 13 }}>
++              {[moreStarted > 0 && `${moreStarted} more started`, notStarted > 0 && `${notStarted} not started yet`].filter(Boolean).join(' · ')}
++            </p>
++          )}
++          <button type="button" className="btn label" style={{ alignSelf: 'flex-start' }} onClick={() => onTab('album')}>See every series</button>
+         </div>
+       </aside>
+     </div>
+diff --git a/worker/haiku.ts b/worker/haiku.ts
+index 8b7ff13..5ad4b1d 100644
+--- a/worker/haiku.ts
++++ b/worker/haiku.ts
+@@ -26,11 +26,13 @@ const describe = (s: Series): string => {
+   return lines.join('\n');
+ };
+ 
+-// Keeps only a clean three-line poem; anything else is treated as a failed write.
++// Keeps a clean three-line poem: drops blank lines, wrapping quotes and a title line if one slipped
++// in, and takes the last three lines. Anything that still doesn't look like a haiku is a failed write.
+ const clean = (text: string): string | null => {
+-  const lines = text.split('\n').map((l) => l.trim().replace(/^["'“”]+|["'“”]+$/g, '')).filter(Boolean);
+-  if (lines.length !== 3 || lines.some((l) => l.length > 60)) return null;
+-  return lines.join('\n');
++  const lines = text.split('\n').map((l) => l.trim().replace(/^["'“”*_]+|["'“”*_]+$/g, '').trim()).filter(Boolean);
++  const poem = lines.slice(-3);
++  if (poem.length !== 3 || poem.some((l) => l.length > 70)) return null;
++  return poem.join('\n');
+ };
+ 
+ const write = async (apiKey: string, s: Series): Promise<string | null> => {
+@@ -41,16 +43,18 @@ const write = async (apiKey: string, s: Series): Promise<string | null> => {
+     system: SYSTEM,
+     messages: [{ role: 'user', content: describe(s) }],
+   });
+-  if (res.stop_reason === 'refusal') return null;
++  if (res.stop_reason === 'refusal') { console.warn('Haiku declined to write for', s.id); return null; }
+   const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+-  return clean(text);
++  const poem = clean(text);
++  if (!poem) console.warn('Haiku reply was not a three-line poem for', s.id, JSON.stringify(text));
++  return poem;
+ };
+ 
+ /** The series' saved haiku, writing and saving one first if it has none. Null when none could be written. */
+ export const haikuFor = async (db: D1Database, apiKey: string | undefined, s: Series): Promise<string | null> => {
+   const saved = await db.prepare('SELECT haiku FROM series_haiku WHERE recipe_id = ?1').bind(s.id).first<{ haiku: string }>();
+   if (saved) return saved.haiku;
+-  if (!apiKey) return null;
++  if (!apiKey) { console.warn('No ANTHROPIC_API_KEY secret set, so no haiku for', s.id); return null; }
+   let haiku: string | null = null;
+   try {
+     haiku = await write(apiKey, s);

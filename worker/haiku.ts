@@ -26,11 +26,13 @@ const describe = (s: Series): string => {
   return lines.join('\n');
 };
 
-// Keeps only a clean three-line poem; anything else is treated as a failed write.
+// Keeps a clean three-line poem: drops blank lines, wrapping quotes and a title line if one slipped
+// in, and takes the last three lines. Anything that still doesn't look like a haiku is a failed write.
 const clean = (text: string): string | null => {
-  const lines = text.split('\n').map((l) => l.trim().replace(/^["'“”]+|["'“”]+$/g, '')).filter(Boolean);
-  if (lines.length !== 3 || lines.some((l) => l.length > 60)) return null;
-  return lines.join('\n');
+  const lines = text.split('\n').map((l) => l.trim().replace(/^["'“”*_]+|["'“”*_]+$/g, '').trim()).filter(Boolean);
+  const poem = lines.slice(-3);
+  if (poem.length !== 3 || poem.some((l) => l.length > 70)) return null;
+  return poem.join('\n');
 };
 
 const write = async (apiKey: string, s: Series): Promise<string | null> => {
@@ -41,16 +43,18 @@ const write = async (apiKey: string, s: Series): Promise<string | null> => {
     system: SYSTEM,
     messages: [{ role: 'user', content: describe(s) }],
   });
-  if (res.stop_reason === 'refusal') return null;
+  if (res.stop_reason === 'refusal') { console.warn('Haiku declined to write for', s.id); return null; }
   const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-  return clean(text);
+  const poem = clean(text);
+  if (!poem) console.warn('Haiku reply was not a three-line poem for', s.id, JSON.stringify(text));
+  return poem;
 };
 
 /** The series' saved haiku, writing and saving one first if it has none. Null when none could be written. */
 export const haikuFor = async (db: D1Database, apiKey: string | undefined, s: Series): Promise<string | null> => {
   const saved = await db.prepare('SELECT haiku FROM series_haiku WHERE recipe_id = ?1').bind(s.id).first<{ haiku: string }>();
   if (saved) return saved.haiku;
-  if (!apiKey) return null;
+  if (!apiKey) { console.warn('No ANTHROPIC_API_KEY secret set, so no haiku for', s.id); return null; }
   let haiku: string | null = null;
   try {
     haiku = await write(apiKey, s);
