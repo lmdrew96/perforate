@@ -364,7 +364,9 @@ a:hover { color: var(--stamp-red); }
 @keyframes haiku-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .haiku { animation: none; } }
 
-.counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; container-type: inline-size; }
+/* Once the columns stack (narrower than 560 + 300 + the gap), the stamp on display goes first. */
+@container (max-width: 887px) { .counter-aside { order: -1; } }
 .pack-hero { position: relative; width: 220px; height: 190px; flex: none; }
 /* Airmail envelope paper: white, with the red-and-blue airmail stripe as its border. */
 .pack-hero-sleeve, .pack-envelope {

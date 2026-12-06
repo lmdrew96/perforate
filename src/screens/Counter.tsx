@@ -147,7 +147,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
         </div>
       </section>
 
-      <aside style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <aside className="counter-aside" style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
         {featured && (
           <div className="panel" style={{ padding: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
             <span className="label-caps">On display today</span>
