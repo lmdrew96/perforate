@@ -1,0 +1,365 @@
+diff --git a/migrations/0006_series_haiku.sql b/migrations/0006_series_haiku.sql
+new file mode 100644
+index 0000000..87492e7
+--- /dev/null
++++ b/migrations/0006_series_haiku.sql
+@@ -0,0 +1,7 @@
++-- A haiku for each series, written by Claude Haiku the first time the series is on display at the
++-- counter, then kept, so a series' poem never changes and each one is only paid for once.
++CREATE TABLE IF NOT EXISTS series_haiku (
++  recipe_id TEXT PRIMARY KEY,
++  haiku TEXT NOT NULL,
++  created_at TEXT NOT NULL
++);
+diff --git a/package-lock.json b/package-lock.json
+index 9c6daa8..8dd019e 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -8,6 +8,7 @@
+       "name": "perforate",
+       "version": "0.20.0",
+       "dependencies": {
++        "@anthropic-ai/sdk": "^1.17.0",
+         "react": "^19.3.1",
+         "react-dom": "^19.3.1"
+       },
+@@ -23,6 +24,28 @@
+         "wrangler": "^4.171.0"
+       }
+     },
++    "node_modules/@anthropic-ai/sdk": {
++      "version": "1.17.0",
++      "resolved": "https://registry.npmjs.org/@anthropic-ai/sdk/-/sdk-1.17.0.tgz",
++      "integrity": "sha512-5rVmx+2NYKv1UBMyG0kmPsG3IBcxeynpXfQexIZYiWeZZRsE2fP0/S9LQy/yCJ97yVkyj4r3sAheQ0WQHd8NjQ==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@opentelemetry/api": "^1.4.1",
++        "json-schema-to-ts": "^3.1.1",
++        "standardwebhooks": ">=1.0.0 <1.4.0"
++      },
++      "bin": {
++        "anthropic-ai-sdk": "bin/cli"
++      },
++      "peerDependencies": {
++        "zod": "^3.25.0 || ^4.0.0"
++      },
++      "peerDependenciesMeta": {
++        "zod": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/@babel/code-frame": {
+       "version": "7.29.17",
+       "resolved": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.17.tgz",
+@@ -257,6 +280,15 @@
+         "@babel/core": "^7.0.0-0"
+       }
+     },
++    "node_modules/@babel/runtime": {
++      "version": "7.29.17",
++      "resolved": "https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.17.tgz",
++      "integrity": "sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=6.9.0"
++      }
++    },
+     "node_modules/@babel/template": {
+       "version": "7.29.17",
+       "resolved": "https://registry.npmjs.org/@babel/template/-/template-7.29.17.tgz",
+@@ -1516,6 +1548,15 @@
+         "@jridgewell/sourcemap-codec": "^1.4.14"
+       }
+     },
++    "node_modules/@opentelemetry/api": {
++      "version": "1.10.0",
++      "resolved": "https://registry.npmjs.org/@opentelemetry/api/-/api-1.10.0.tgz",
++      "integrity": "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==",
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=8.0.0"
++      }
++    },
+     "node_modules/@poppinss/colors": {
+       "version": "4.1.6",
+       "resolved": "https://registry.npmjs.org/@poppinss/colors/-/colors-4.1.6.tgz",
+@@ -1936,6 +1977,12 @@
+       "dev": true,
+       "license": "CC0-1.0"
+     },
++    "node_modules/@stablelib/base64": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/@stablelib/base64/-/base64-1.0.1.tgz",
++      "integrity": "sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ==",
++      "license": "MIT"
++    },
+     "node_modules/@types/babel__core": {
+       "version": "7.20.5",
+       "resolved": "https://registry.npmjs.org/@types/babel__core/-/babel__core-7.20.5.tgz",
+@@ -2470,6 +2517,12 @@
+         "node": ">=6"
+       }
+     },
++    "node_modules/fast-sha256": {
++      "version": "1.3.0",
++      "resolved": "https://registry.npmjs.org/fast-sha256/-/fast-sha256-1.3.0.tgz",
++      "integrity": "sha512-n11RGP/lrWEFI/bWdygLxhI+pVeo1ZYIVwvvPkW7azl/rOy+F3HYRZ2K5zeE9mmkhQppyv9sQFx0JM9UabnpPQ==",
++      "license": "Unlicense"
++    },
+     "node_modules/fdir": {
+       "version": "6.5.0",
+       "resolved": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
+@@ -2685,6 +2738,19 @@
+         "node": ">=6"
+       }
+     },
++    "node_modules/json-schema-to-ts": {
++      "version": "3.1.1",
++      "resolved": "https://registry.npmjs.org/json-schema-to-ts/-/json-schema-to-ts-3.1.1.tgz",
++      "integrity": "sha512-+DWg8jCJG2TEnpy7kOm/7/AxaYoaRbjVB4LFZLySZlWn8exGs3A4OLJR966cVvU26N7X9TWxl+Jsw7dzAqKT6g==",
++      "license": "MIT",
++      "dependencies": {
++        "@babel/runtime": "^7.18.3",
++        "ts-algebra": "^2.0.0"
++      },
++      "engines": {
++        "node": ">=16"
++      }
++    },
+     "node_modules/json5": {
+       "version": "2.2.3",
+       "resolved": "https://registry.npmjs.org/json5/-/json5-2.2.3.tgz",
+@@ -3084,6 +3150,16 @@
+         "node": ">=6.0.0"
+       }
+     },
++    "node_modules/standardwebhooks": {
++      "version": "1.3.0",
++      "resolved": "https://registry.npmjs.org/standardwebhooks/-/standardwebhooks-1.3.0.tgz",
++      "integrity": "sha512-5W9skHjqAm2dlA9wWvglTP+oX47JX4lFXVk1aJV7+TG1snvTR4QXaVgPscEzvOw9GRreeavMwbqEeL+MGhZHCg==",
++      "license": "MIT",
++      "dependencies": {
++        "@stablelib/base64": "^1.0.0",
++        "fast-sha256": "^1.3.0"
++      }
++    },
+     "node_modules/supports-color": {
+       "version": "10.2.2",
+       "resolved": "https://registry.npmjs.org/supports-color/-/supports-color-10.2.2.tgz",
+@@ -3121,6 +3197,12 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/ts-algebra": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/ts-algebra/-/ts-algebra-2.0.0.tgz",
++      "integrity": "sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==",
++      "license": "MIT"
++    },
+     "node_modules/tslib": {
+       "version": "2.9.1",
+       "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz",
+diff --git a/package.json b/package.json
+index 64e7db7..51b5b1f 100644
+--- a/package.json
++++ b/package.json
+@@ -14,6 +14,7 @@
+     "cf-typegen": "wrangler types"
+   },
+   "dependencies": {
++    "@anthropic-ai/sdk": "^1.17.0",
+     "react": "^19.3.1",
+     "react-dom": "^19.3.1"
+   },
+diff --git a/src/screens/Counter.tsx b/src/screens/Counter.tsx
+index 30dabeb..7648b4e 100644
+--- a/src/screens/Counter.tsx
++++ b/src/screens/Counter.tsx
+@@ -1,5 +1,5 @@
+ // The counter: home. Packs on hand, Open a pack, ways to earn more, and series progress at a glance.
+-import { useState } from 'react';
++import { useEffect, useState } from 'react';
+ import type { Series } from '../../shared/series';
+ import { albumStats, numbersOwned, openPack, type Album } from '../album';
+ import type { Tab } from '../Shell';
+@@ -27,6 +27,22 @@ const envelopeStamps = (series: Series[], featured: Series | undefined): { s: Se
+   return [{ s: pick(1), n: 2 }, { s: pick(2), n: 4 }];
+ };
+ 
++// The haiku for the series on display, written by Claude Haiku on the server and kept there.
++// Nothing shows until it arrives, and nothing shows if one couldn't be written.
++const useHaiku = (seriesId: string | undefined): string | null => {
++  const [poem, setPoem] = useState<{ id: string; haiku: string } | null>(null);
++  useEffect(() => {
++    if (!seriesId) return;
++    let live = true;
++    fetch(`/api/haiku/${encodeURIComponent(seriesId)}`)
++      .then((res) => (res.ok ? (res.json() as Promise<{ haiku: string | null }>) : { haiku: null }))
++      .then((body) => { if (live && body.haiku) setPoem({ id: seriesId, haiku: body.haiku }); })
++      .catch((err: unknown) => console.warn('No haiku today', err));
++    return () => { live = false; };
++  }, [seriesId]);
++  return poem && poem.id === seriesId ? poem.haiku : null;
++};
++
+ const EARN: { window: string; title: string; text: string; action: string; tab: Tab }[] = [
+   { window: 'Window 2', title: 'Trade 3 doubles', text: 'Hand over three spare stamps, get a sealed pack back.', action: 'Go to trade-ins', tab: 'trade' },
+   { window: 'Window 2', title: 'Finish a series', text: 'Collect all six numbers of one recipe for a bonus pack.', action: 'See your series', tab: 'album' },
+@@ -39,6 +55,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
+   const active = series.filter((s) => !s.retired);
+   const featured = todaysSeries(active);
+   const [back, front] = envelopeStamps(active, featured);
++  const haiku = useHaiku(featured?.id);
+   const stats = albumStats(album, series);
+   const progress = series
+     .map((s) => ({ s, have: numbersOwned(album, s.id) }))
+@@ -103,6 +120,11 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
+           <div className="panel" style={{ padding: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
+             <span className="label-caps">On display today</span>
+             <Stamp series={featured} number={1} width={220} enlarge />
++            {haiku && (
++              <p className="haiku" aria-label={`A haiku for ${featured.name}`}>
++                {haiku.split('\n').map((line, i) => <span key={i}>{line}</span>)}
++              </p>
++            )}
+             <p style={{ lineHeight: 1.45 }}>{featured.name}, the original, exactly as it was saved in LoomSeed.</p>
+           </div>
+         )}
+diff --git a/src/theme.css b/src/theme.css
+index e145f3d..80bf8a2 100644
+--- a/src/theme.css
++++ b/src/theme.css
+@@ -348,6 +348,22 @@ a:hover { color: var(--stamp-red); }
+ }
+ 
+ /* The counter (home) */
++/* The haiku under the stamp on display: three centred lines in the body hand, set off by a rule. */
++.haiku {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  font-size: 19px;
++  line-height: 1.4;
++  color: var(--ink);
++  padding: 10px 6px 12px;
++  border-top: 1.5px dashed var(--slot-line);
++  border-bottom: 1.5px dashed var(--slot-line);
++  animation: haiku-in 400ms ease-out;
++}
++@keyframes haiku-in { from { opacity: 0; } to { opacity: 1; } }
++@media (prefers-reduced-motion: reduce) { .haiku { animation: none; } }
++
+ .counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+ .pack-hero { position: relative; width: 220px; height: 190px; flex: none; }
+ /* Airmail envelope paper: white, with the red-and-blue airmail stripe as its border. */
+diff --git a/worker/haiku.ts b/worker/haiku.ts
+new file mode 100644
+index 0000000..8b7ff13
+--- /dev/null
++++ b/worker/haiku.ts
+@@ -0,0 +1,67 @@
++// A haiku by Haiku: a short poem for the series on display at the counter, written by Claude Haiku
++// from the series' name and how it looks (its technique, colours and symmetry). Written once per
++// series the first time it's needed, then saved in series_haiku, so it never changes.
++import Anthropic from '@anthropic-ai/sdk';
++import { KIND, type Series } from '../shared/series';
++
++const MODEL = 'claude-haiku-5-5';
++
++const SYSTEM = `You write one haiku for a postage stamp in a small stamp-collecting game. Each stamp is generative art.
++Write about the stamp's name and what the art looks like, as a stamp collector might admire it.
++Rules:
++- Exactly three lines, about 5, 7 and 5 syllables.
++- Plain words. No title, no quotation marks, no hashtags, no emoji.
++- Never write colour codes, numbers or the technique's technical name; describe colours in ordinary words.
++- Reply with the three lines and nothing else.`;
++
++// Everything the poem may draw on, in words: the name, the technique as a kind, the inks, symmetry.
++const describe = (s: Series): string => {
++  const lines = [
++    `Stamp name: ${s.name}`,
++    `Kind of art: ${KIND[s.board]}`,
++    `Ink colours (hex, describe them in words): ${s.colors.join(", ")}`,
++  ];
++  if (typeof s.params.symmetry === 'string' && s.params.symmetry !== 'none') lines.push(`Symmetry: ${s.params.symmetry}`);
++  if (s.params.dither) lines.push('Printed with a fine dot texture');
++  return lines.join('\n');
++};
++
++// Keeps only a clean three-line poem; anything else is treated as a failed write.
++const clean = (text: string): string | null => {
++  const lines = text.split('\n').map((l) => l.trim().replace(/^["'“”]+|["'“”]+$/g, '')).filter(Boolean);
++  if (lines.length !== 3 || lines.some((l) => l.length > 60)) return null;
++  return lines.join('\n');
++};
++
++const write = async (apiKey: string, s: Series): Promise<string | null> => {
++  const client = new Anthropic({ apiKey });
++  const res = await client.messages.create({
++    model: MODEL,
++    max_tokens: 200,
++    system: SYSTEM,
++    messages: [{ role: 'user', content: describe(s) }],
++  });
++  if (res.stop_reason === 'refusal') return null;
++  const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
++  return clean(text);
++};
++
++/** The series' saved haiku, writing and saving one first if it has none. Null when none could be written. */
++export const haikuFor = async (db: D1Database, apiKey: string | undefined, s: Series): Promise<string | null> => {
++  const saved = await db.prepare('SELECT haiku FROM series_haiku WHERE recipe_id = ?1').bind(s.id).first<{ haiku: string }>();
++  if (saved) return saved.haiku;
++  if (!apiKey) return null;
++  let haiku: string | null = null;
++  try {
++    haiku = await write(apiKey, s);
++  } catch (err) {
++    console.error('Could not write a haiku for', s.id, err);
++    return null;
++  }
++  if (!haiku) return null;
++  // OR IGNORE: if two visitors asked at once, the first poem saved is the one everyone keeps.
++  await db.prepare('INSERT OR IGNORE INTO series_haiku (recipe_id, haiku, created_at) VALUES (?1, ?2, ?3)')
++    .bind(s.id, haiku, new Date().toISOString()).run();
++  const kept = await db.prepare('SELECT haiku FROM series_haiku WHERE recipe_id = ?1').bind(s.id).first<{ haiku: string }>();
++  return kept?.haiku ?? haiku;
++};
+diff --git a/worker/index.ts b/worker/index.ts
+index 2d03fb6..769ab56 100644
+--- a/worker/index.ts
++++ b/worker/index.ts
+@@ -1,12 +1,14 @@
+ // Perforate's server: a small JSON API under /api. Everything else is static files.
+ import { dealSort, filePack, finishSort, importGuestAlbum, openPack, readAlbum, tradeIn } from './album';
+ import { AuthError, clearCookie, createSession, currentPlayer, sessionCookie, signIn, signOut, signUp, type Player } from './auth';
++import { haikuFor } from './haiku';
+ import { activeIds, listSeries } from './loomseed';
+ 
+ interface Env {
+   ASSETS: Fetcher;
+   DB: D1Database;
+   LOOMSEED: D1Database;
++  ANTHROPIC_API_KEY?: string;   // secret: lets the counter write a haiku for the stamp on display
+ }
+ 
+ const MAX_BODY = 60_000;   // room for a full guest album moving over at sign-up
+@@ -45,6 +47,17 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
+     return json({ series: await listSeries(env.LOOMSEED, env.DB) }, 200, { 'Cache-Control': 'public, max-age=60' });
+   }
+ 
++  // The haiku for a series on display. Only real, active series get one, and each is written once.
++  const haikuPath = path.match(/^\/api\/haiku\/([^/]+)$/);
++  if (haikuPath && method === 'GET') {
++    const id = decodeURIComponent(haikuPath[1]);
++    const s = (await listSeries(env.LOOMSEED, env.DB)).find((x) => x.id === id && !x.retired);
++    if (!s) return json({ error: 'No such series.' }, 404);
++    const haiku = await haikuFor(env.DB, env.ANTHROPIC_API_KEY, s);
++    // A saved poem never changes, so it can be cached; a missing one is tried again next visit.
++    return json({ haiku }, 200, haiku ? { 'Cache-Control': 'public, max-age=86400' } : {});
++  }
++
+   if (method === 'POST' && !sameOrigin(req, url)) return json({ error: 'Not allowed from another site.' }, 403);
+ 
+   if (path === '/api/me' && method === 'GET') {

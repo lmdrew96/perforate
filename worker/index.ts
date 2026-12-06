@@ -1,12 +1,14 @@
 // Perforate's server: a small JSON API under /api. Everything else is static files.
 import { dealSort, filePack, finishSort, importGuestAlbum, openPack, readAlbum, tradeIn } from './album';
 import { AuthError, clearCookie, createSession, currentPlayer, sessionCookie, signIn, signOut, signUp, type Player } from './auth';
+import { haikuFor } from './haiku';
 import { activeIds, listSeries } from './loomseed';
 
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   LOOMSEED: D1Database;
+  ANTHROPIC_API_KEY?: string;   // secret: lets the counter write a haiku for the stamp on display
 }
 
 const MAX_BODY = 60_000;   // room for a full guest album moving over at sign-up
@@ -43,6 +45,17 @@ const api = async (req: Request, env: Env, url: URL): Promise<Response> => {
   if (path === '/api/series' && method === 'GET') {
     // Short cache: a recipe saved in LoomSeed shows up as a series within a minute.
     return json({ series: await listSeries(env.LOOMSEED, env.DB) }, 200, { 'Cache-Control': 'public, max-age=60' });
+  }
+
+  // The haiku for a series on display. Only real, active series get one, and each is written once.
+  const haikuPath = path.match(/^\/api\/haiku\/([^/]+)$/);
+  if (haikuPath && method === 'GET') {
+    const id = decodeURIComponent(haikuPath[1]);
+    const s = (await listSeries(env.LOOMSEED, env.DB)).find((x) => x.id === id && !x.retired);
+    if (!s) return json({ error: 'No such series.' }, 404);
+    const haiku = await haikuFor(env.DB, env.ANTHROPIC_API_KEY, s);
+    // A saved poem never changes, so it can be cached; a missing one is tried again next visit.
+    return json({ haiku }, 200, haiku ? { 'Cache-Control': 'public, max-age=86400' } : {});
   }
 
   if (method === 'POST' && !sameOrigin(req, url)) return json({ error: 'Not allowed from another site.' }, 403);

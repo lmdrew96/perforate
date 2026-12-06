@@ -1,5 +1,5 @@
 // The counter: home. Packs on hand, Open a pack, ways to earn more, and series progress at a glance.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Series } from '../../shared/series';
 import { albumStats, numbersOwned, openPack, type Album } from '../album';
 import type { Tab } from '../Shell';
@@ -27,6 +27,22 @@ const envelopeStamps = (series: Series[], featured: Series | undefined): { s: Se
   return [{ s: pick(1), n: 2 }, { s: pick(2), n: 4 }];
 };
 
+// The haiku for the series on display, written by Claude Haiku on the server and kept there.
+// Nothing shows until it arrives, and nothing shows if one couldn't be written.
+const useHaiku = (seriesId: string | undefined): string | null => {
+  const [poem, setPoem] = useState<{ id: string; haiku: string } | null>(null);
+  useEffect(() => {
+    if (!seriesId) return;
+    let live = true;
+    fetch(`/api/haiku/${encodeURIComponent(seriesId)}`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ haiku: string | null }>) : { haiku: null }))
+      .then((body) => { if (live && body.haiku) setPoem({ id: seriesId, haiku: body.haiku }); })
+      .catch((err: unknown) => console.warn('No haiku today', err));
+    return () => { live = false; };
+  }, [seriesId]);
+  return poem && poem.id === seriesId ? poem.haiku : null;
+};
+
 const EARN: { window: string; title: string; text: string; action: string; tab: Tab }[] = [
   { window: 'Window 2', title: 'Trade 3 doubles', text: 'Hand over three spare stamps, get a sealed pack back.', action: 'Go to trade-ins', tab: 'trade' },
   { window: 'Window 2', title: 'Finish a series', text: 'Collect all six numbers of one recipe for a bonus pack.', action: 'See your series', tab: 'album' },
@@ -39,6 +55,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
   const active = series.filter((s) => !s.retired);
   const featured = todaysSeries(active);
   const [back, front] = envelopeStamps(active, featured);
+  const haiku = useHaiku(featured?.id);
   const stats = albumStats(album, series);
   const progress = series
     .map((s) => ({ s, have: numbersOwned(album, s.id) }))
@@ -103,6 +120,11 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
           <div className="panel" style={{ padding: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
             <span className="label-caps">On display today</span>
             <Stamp series={featured} number={1} width={220} enlarge />
+            {haiku && (
+              <p className="haiku" aria-label={`A haiku for ${featured.name}`}>
+                {haiku.split('\n').map((line, i) => <span key={i}>{line}</span>)}
+              </p>
+            )}
             <p style={{ lineHeight: 1.45 }}>{featured.name}, the original, exactly as it was saved in LoomSeed.</p>
           </div>
         )}

@@ -348,6 +348,22 @@ a:hover { color: var(--stamp-red); }
 }
 
 /* The counter (home) */
+/* The haiku under the stamp on display: three centred lines in the body hand, set off by a rule. */
+.haiku {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 19px;
+  line-height: 1.4;
+  color: var(--ink);
+  padding: 10px 6px 12px;
+  border-top: 1.5px dashed var(--slot-line);
+  border-bottom: 1.5px dashed var(--slot-line);
+  animation: haiku-in 400ms ease-out;
+}
+@keyframes haiku-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .haiku { animation: none; } }
+
 .counter-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 .pack-hero { position: relative; width: 220px; height: 190px; flex: none; }
 /* Airmail envelope paper: white, with the red-and-blue airmail stripe as its border. */
