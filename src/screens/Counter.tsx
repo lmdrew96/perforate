@@ -47,7 +47,7 @@ const PROGRESS_SHOWN = 5;
 
 const EARN: { window: string; title: string; text: string; action: string; tab: Tab }[] = [
   { window: 'Window 2', title: 'Trade 3 doubles', text: 'Hand over three spare stamps, get a sealed pack back.', action: 'Go to trade-ins', tab: 'trade' },
-  { window: 'Window 2', title: 'Finish a series', text: 'Collect all six numbers of one recipe for a bonus pack.', action: 'See your series', tab: 'album' },
+  { window: 'The album', title: 'Finish a series', text: 'Collect all six numbers of one recipe for a bonus pack.', action: 'See your series', tab: 'album' },
   { window: 'Window 3', title: 'Sort the mail', text: 'Sort a sack of letters into the right cubbies. Good sorting pays a pack.', action: 'Grab the mail sack', tab: 'sort' },
 ];
 
