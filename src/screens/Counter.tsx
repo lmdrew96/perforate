@@ -99,7 +99,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
           <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             <p className="label-caps">Window 1 · New issues</p>
             <h1 style={{ fontSize: 38 }}>{noPacks ? 'No packs on hand' : `${album.packs} ${album.packs === 1 ? 'pack is' : 'packs are'} waiting`}</h1>
-            <p>Every stamp is printed from one of your LoomSeed recipes. Most are fresh printings with a new seed. Now and then you get the original, and very rarely a misprint.</p>
+            <p>Every stamp is one of Nae's LoomSeed creations. Most are fresh printings with a new seed. Now and then you get the original, and very rarely a misprint.</p>
             <button type="button" className="btn-stamp" style={{ alignSelf: 'flex-start' }} disabled={noPacks || busy || active.length === 0} onClick={open}>
               Open a pack
             </button>
