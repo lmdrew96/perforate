@@ -40,34 +40,57 @@ type ShellProps = {
   children: ReactNode;
 };
 
-export const Shell = ({ tab, onTab, packs, account, children }: ShellProps): React.JSX.Element => (
-  <>
-    <div className="site-header">
-      <header className="shell-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span className="mark" style={{ fontSize: 32, transform: 'rotate(-2deg)' }}>PERFORATE</span>
-          <span className="label" style={{ fontSize: 13, lineHeight: 1.35 }}>Digital stamps by Nae • Collect 'em all!</span>
-        </div>
-        <nav aria-label="Counter windows" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={'tab' + (t.id === tab ? ' tab-on' : '')}
-              aria-current={t.id === tab ? 'page' : undefined}
-              onClick={() => onTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-          <span className="chip">Packs on hand: <strong>{packs}</strong></span>
-          {account}
-        </div>
-      </header>
-      <div className="airmail-edge" aria-hidden="true" />
-    </div>
-    <main className="shell-main">{children}</main>
-  </>
-);
+export const Shell = ({ tab, onTab, packs, account, children }: ShellProps): React.JSX.Element => {
+  // Phones only: the windows, packs and account fold into a menu. Picking anything in it closes it.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  return (
+    <>
+      <div className="site-header">
+        <header className="shell-header">
+          <div className="shell-brand">
+            <span className="mark" style={{ fontSize: 32, transform: 'rotate(-2deg)' }}>PERFORATE</span>
+            <span className="label" style={{ fontSize: 13, lineHeight: 1.35 }}>Digital stamps by Nae • Collect 'em all!</span>
+          </div>
+          <button
+            type="button"
+            className={'tab menu-toggle' + (menuOpen ? ' tab-on' : '')}
+            aria-expanded={menuOpen}
+            aria-controls="shell-menu"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            <span className="menu-bars" aria-hidden="true"><span /><span /><span /></span>
+            Menu
+          </button>
+          <div id="shell-menu" className={'shell-menu' + (menuOpen ? ' shell-menu-open' : '')} onClick={() => setMenuOpen(false)}>
+            <nav aria-label="Counter windows" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={'tab' + (t.id === tab ? ' tab-on' : '')}
+                  aria-current={t.id === tab ? 'page' : undefined}
+                  onClick={() => onTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </nav>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <span className="chip">Packs on hand: <strong>{packs}</strong></span>
+              {account}
+            </div>
+          </div>
+        </header>
+        <div className="airmail-edge" aria-hidden="true" />
+      </div>
+      <main className="shell-main">{children}</main>
+    </>
+  );
+};

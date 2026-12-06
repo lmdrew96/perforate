@@ -126,9 +126,20 @@ a:hover { color: var(--stamp-red); }
   margin: 0 auto;
   padding: 28px 24px 40px;
 }
+.shell-brand { display: flex; align-items: center; gap: 14px; }
+/* Desktop: the menu wrapper steps aside, so the windows and account sit in the header row as before. */
+.shell-menu { display: contents; }
+.menu-toggle { display: none; align-items: center; gap: 10px; }
+.menu-bars { display: inline-flex; flex-direction: column; gap: 4px; }
+.menu-bars span { display: block; width: 18px; height: 2px; border-radius: 1px; background: currentColor; }
 @media (max-width: 560px) {
-  .shell-header { padding: 14px 16px; }
+  .shell-header { padding: 14px 16px; flex-wrap: wrap; }
   .shell-main { padding: 20px 16px 32px; }
+  /* Phones: logo and a Menu pill; the tagline tucks under the logo. */
+  .shell-brand { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .menu-toggle { display: inline-flex; }
+  .shell-menu { display: none; }
+  .shell-menu-open { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 }
 
 /* Counter-window tabs */
