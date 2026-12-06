@@ -132,7 +132,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
                 {haiku.split('\n').map((line, i) => <span key={i}>{line}</span>)}
               </p>
             )}
-            <p style={{ lineHeight: 1.45 }}>{featured.name}, the original, exactly as it was saved in LoomSeed.</p>
+            <p style={{ lineHeight: 1.45 }}>{featured.name}, the original • created in <a href="https://loom.adhdesigns.dev" target="_blank" rel="noopener">LoomSeed</a></p>
           </div>
         )}
         <div className="card" style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, textAlign: 'center', boxShadow: 'none' }}>
