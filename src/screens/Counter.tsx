@@ -120,6 +120,31 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
             ))}
           </div>
         </div>
+
+        <div className="panel" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <span className="label-caps">Closest to done</span>
+          {progress.length === 0 ? (
+            <p>{stats.total === 0 ? 'No series started yet. Your first pack will start a few.' : 'Every series you’ve started is done. Open a pack to start more.'}</p>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px 24px' }}>
+              {progress.map(({ s, have }) => (
+                <div key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span className="ink" style={{ fontSize: 17 }}>{s.name}</span>
+                    <span className="label">{have} of 6</span>
+                  </div>
+                  <div className="meter" aria-hidden="true"><div style={{ width: `${(have / 6) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          )}
+          {(moreStarted > 0 || notStarted > 0) && (
+            <p className="label" style={{ fontSize: 13 }}>
+              {[moreStarted > 0 && `${moreStarted} more started`, notStarted > 0 && `${notStarted} not started yet`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <button type="button" className="btn label" style={{ alignSelf: 'flex-start' }} onClick={() => onTab('album')}>See every series</button>
+        </div>
       </section>
 
       <aside style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -139,28 +164,6 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
           <div><div className="ink" style={{ fontSize: 26 }}>{stats.total}</div><div className="label" style={{ fontSize: 13 }}>stamps</div></div>
           <div><div className="ink" style={{ fontSize: 26 }}>{stats.kinds}</div><div className="label" style={{ fontSize: 13 }}>of {stats.ofKinds} kinds</div></div>
           <div><div className="ink" style={{ fontSize: 26 }}>{stats.done}</div><div className="label" style={{ fontSize: 13 }}>series done</div></div>
-        </div>
-        <div className="panel" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <span className="label-caps">Closest to done</span>
-          {progress.length === 0 ? (
-            <p>{stats.total === 0 ? 'No series started yet. Your first pack will start a few.' : 'Every series you’ve started is done. Open a pack to start more.'}</p>
-          ) : (
-            progress.map(({ s, have }) => (
-              <div key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <span className="ink" style={{ fontSize: 17 }}>{s.name}</span>
-                  <span className="label">{have} of 6</span>
-                </div>
-                <div className="meter" aria-hidden="true"><div style={{ width: `${(have / 6) * 100}%` }} /></div>
-              </div>
-            ))
-          )}
-          {(moreStarted > 0 || notStarted > 0) && (
-            <p className="label" style={{ fontSize: 13 }}>
-              {[moreStarted > 0 && `${moreStarted} more started`, notStarted > 0 && `${notStarted} not started yet`].filter(Boolean).join(' · ')}
-            </p>
-          )}
-          <button type="button" className="btn label" style={{ alignSelf: 'flex-start' }} onClick={() => onTab('album')}>See every series</button>
         </div>
       </aside>
     </div>
