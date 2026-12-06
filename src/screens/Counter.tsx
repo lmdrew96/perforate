@@ -4,6 +4,7 @@ import type { Series } from '../../shared/series';
 import { albumStats, numbersOwned, openPack, type Album } from '../album';
 import type { Tab } from '../Shell';
 import { Stamp } from '../stamps/Stamp';
+import type { StampNumber } from '../stamps/catalogue';
 import { useToast } from '../Toast';
 
 type Props = { album: Album; series: Series[]; onTab: (t: Tab) => void };
@@ -14,6 +15,16 @@ const todaysSeries = (series: Series[]): Series | undefined => {
   const now = new Date();
   const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
   return series[day % series.length];
+};
+
+// The two stamps poking out of the counter's envelope: the next two series after today's featured
+// one, each at a different printing, so the envelope looks like a mixed pack. Falls back to the
+// featured series when there aren't enough others.
+const envelopeStamps = (series: Series[], featured: Series | undefined): { s: Series; n: StampNumber }[] => {
+  if (!featured) return [];
+  const at = series.indexOf(featured);
+  const pick = (k: number): Series => (series.length > k ? series[(at + k) % series.length] : featured);
+  return [{ s: pick(1), n: 2 }, { s: pick(2), n: 4 }];
 };
 
 const EARN: { window: string; title: string; text: string; action: string; tab: Tab }[] = [
@@ -27,6 +38,7 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
   const noPacks = album.packs < 1;
   const active = series.filter((s) => !s.retired);
   const featured = todaysSeries(active);
+  const [back, front] = envelopeStamps(active, featured);
   const stats = albumStats(album, series);
   const progress = series
     .map((s) => ({ s, have: numbersOwned(album, s.id) }))
@@ -52,10 +64,10 @@ export const Counter = ({ album, series, onTab }: Props): React.JSX.Element => {
         <div className="card" style={{ padding: 28, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28 }}>
           <div className="pack-hero" aria-hidden="true">
             <div className="pack-hero-flap" />
-            {featured && (
+            {back && front && (
               <>
-                <div style={{ position: 'absolute', left: 8, top: 0, transform: 'rotate(-9deg)' }}><Stamp series={featured} number={2} width={120} caption={false} /></div>
-                <div style={{ position: 'absolute', left: 84, top: 12, transform: 'rotate(7deg)' }}><Stamp series={featured} number={3} width={120} caption={false} /></div>
+                <div style={{ position: 'absolute', left: 8, top: 0, transform: 'rotate(-9deg)' }}><Stamp series={back.s} number={back.n} width={120} caption={false} /></div>
+                <div style={{ position: 'absolute', left: 84, top: 12, transform: 'rotate(7deg)' }}><Stamp series={front.s} number={front.n} width={120} caption={false} /></div>
               </>
             )}
             <div className="pack-hero-sleeve"><span className="chip" style={{ fontSize: 13, padding: '3px 8px' }}>PACK · 5 STAMPS</span></div>
